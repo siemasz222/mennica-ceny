@@ -1,7 +1,8 @@
 # Ceny sztabek Mennicy Polskiej
 
 Codzienny zapis cen sztabek złota i srebra Mennicy Polskiej ze sklepu
-[inwestycje.mennica.com.pl](https://inwestycje.mennica.com.pl/) i strona z wykresami.
+[inwestycje.mennica.com.pl](https://inwestycje.mennica.com.pl/) i strona z wykresami:
+**https://siemasz222.github.io/mennica-ceny/**
 
 - `scraper/fetch_prices.py` pobiera ceny (API sklepu, sprawdzone ceną ze strony produktu) i notowania kruszcu ze stron odkupu.
 - `docs/data/` to zebrane dane: `prices.csv` (ceny w groszach), `spot.csv` (USD/oz i USD/PLN), `products.json` (opis sztabek).
