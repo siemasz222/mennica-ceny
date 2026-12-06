@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ceny sztabek Mennicy</title>
+  <meta name="description" content="Historia cen sztabek złota i srebra Mennicy Polskiej, odczytywanych raz dziennie ze sklepu inwestycje.mennica.com.pl.">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div id="demo-banner" class="banner" hidden>
+    Dane demonstracyjne, wygenerowane losowo do podglądu wyglądu. To nie są prawdziwe ceny.
+    <a href="./">Pokaż prawdziwe dane</a>
+  </div>
+
+  <header class="page-head">
+    <div>
+      <h1>Ceny sztabek Mennicy Polskiej</h1>
+      <p class="sub" id="subtitle">Wczytuję dane…</p>
+    </div>
+    <button type="button" id="theme-btn" class="ghost-btn" title="Zmień motyw">Motyw: auto</button>
+  </header>
+
+  <main>
+    <div class="metal-tabs" role="tablist" aria-label="Metal">
+      <button type="button" role="tab" data-metal="zloto" aria-selected="true">Złoto</button>
+      <button type="button" role="tab" data-metal="srebro" aria-selected="false">Srebro</button>
+    </div>
+
+    <section class="tiles" id="tiles" aria-live="polite"></section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2 id="chart-title">Cena w czasie</h2>
+        <div class="controls">
+          <div class="seg" id="range-seg" aria-label="Zakres">
+            <button type="button" data-range="7">7 dni</button>
+            <button type="button" data-range="30">30 dni</button>
+            <button type="button" data-range="90">90 dni</button>
+            <button type="button" data-range="365">Rok</button>
+            <button type="button" data-range="0" class="on">Całość</button>
+          </div>
+          <div class="seg" id="mode-seg" aria-label="Jednostka">
+            <button type="button" data-mode="pln" class="on">Cena (zł)</button>
+            <button type="button" data-mode="perg">zł za gram</button>
+            <button type="button" data-mode="pct">Zmiana %</button>
+          </div>
+        </div>
+      </div>
+      <div class="chips" id="chips" aria-label="Sztabki na wykresie"></div>
+      <p class="hint" id="chips-hint">Kliknij sztabkę, żeby dodać ją do wykresu (najwyżej 6). Różne gramatury łatwiej porównać w trybie „zł za gram” albo „Zmiana %”.</p>
+      <div class="chart" id="line-chart" role="img" aria-label="Wykres cen w czasie"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Wszystkie sztabki</h2>
+        <span class="muted small">Kliknij wiersz, żeby pokazać sztabkę w kafelkach u góry.</span>
+      </div>
+      <div class="table-wrap">
+        <table id="bars-table">
+          <thead>
+            <tr>
+              <th data-sort="weight">Sztabka</th>
+              <th data-sort="price" class="num">Cena</th>
+              <th data-sort="perg" class="num">zł za gram</th>
+              <th data-sort="d1" class="num">Zmiana 1 dzień</th>
+              <th data-sort="premium" class="num" title="Ile cena sztabki przewyższa wartość samego kruszcu wg notowania ze strony odkupu Mennicy">Narzut</th>
+              <th data-sort="stock">Dostępność</th>
+              <th>Ostatnie 30 dni</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="two-col">
+      <section class="card">
+        <div class="card-head">
+          <h2>Cena za gram a wielkość sztabki</h2>
+        </div>
+        <p class="muted small" id="perg-note"></p>
+        <div class="chart short" id="perg-chart" role="img" aria-label="Cena za gram według wielkości sztabki"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Narzut ponad wartość kruszcu</h2>
+        </div>
+        <p class="muted small" id="premium-note"></p>
+        <div class="chart short" id="premium-chart" role="img" aria-label="Narzut ponad wartość kruszcu w czasie"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="page-foot">
+    <p>Źródło: sklep <a href="https://inwestycje.mennica.com.pl/" rel="noopener">inwestycje.mennica.com.pl</a>. Ceny brutto, dokładnie takie jak na stronie produktu w chwili odczytu. Narzut liczony z notowania kruszcu w USD i kursu USD/PLN ze stron odkupu Mennicy.</p>
+    <p>Pobierz dane: <a href="data/prices.csv" download>prices.csv</a> · <a href="data/spot.csv" download>spot.csv</a> · <a href="data/products.json" download>products.json</a> · <a href="?demo=1">podgląd na danych demonstracyjnych</a></p>
+  </footer>
+</body>
+</html>

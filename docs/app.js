@@ -1,0 +1,679 @@
+'use strict';
+
+const GRAMS_PER_OZ = 31.1034768;
+const MAX_SERIES = 6;
+const SLOT_VARS = ['--series-1', '--series-2', '--series-3', '--series-4', '--series-5', '--series-6'];
+const DEFAULT_FEATURED = { zloto: '3972', srebro: '95311' }; // 1 oz złota, 1000 g srebra
+const METAL_GEN = { zloto: 'złota', srebro: 'srebra' };
+
+const params = new URLSearchParams(location.search);
+const state = {
+  demo: params.has('demo'),
+  metal: 'zloto',
+  range: 0,
+  mode: 'pln',
+  selected: { zloto: [], srebro: [] }, // [{id, slot}]
+  featured: { ...DEFAULT_FEATURED },
+  sort: { key: 'weight', asc: true },
+};
+
+let D = null; // dane po przetworzeniu
+const charts = {};
+
+// ------------------------------------------------------------ formatowanie
+
+const NBSP = ' ';
+function groupInt(n) {
+  return String(Math.abs(Math.trunc(n))).replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
+}
+function fmtGrosze(g) {
+  const sign = g < 0 ? '−' : '';
+  const a = Math.abs(g);
+  return `${sign}${groupInt(Math.floor(a / 100))},${String(a % 100).padStart(2, '0')}${NBSP}zł`;
+}
+function fmtNum(x, d = 2) {
+  const sign = x < 0 ? '−' : '';
+  const [i, f] = Math.abs(x).toFixed(d).split('.');
+  return sign + groupInt(Number(i)) + (d ? ',' + f : '');
+}
+function fmtPct(x, d = 1, signed = true) {
+  const v = Math.abs(x * 100).toFixed(d).replace('.', ',');
+  if (!signed) return (x < 0 ? '−' : '') + v + '%';
+  return (x > 0 ? '+' : x < 0 ? '−' : '±') + v + '%';
+}
+function fmtDate(iso) {
+  const [y, m, d] = iso.split('-');
+  return `${Number(d)}.${m}.${y}`;
+}
+function daysWord(n) {
+  return n === 1 ? 'dzień' : 'dni';
+}
+function arrow(x) {
+  return x > 0 ? '▲ ' : x < 0 ? '▼ ' : '';
+}
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+// ------------------------------------------------------------ daty
+
+function addDays(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return t.toISOString().slice(0, 10);
+}
+function calendar(from, to) {
+  const out = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+// ------------------------------------------------------------ wczytanie
+
+async function loadText(url) {
+  const r = await fetch(url, { cache: 'no-cache' });
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  return r.text();
+}
+function parseCsv(text) {
+  const lines = text.trim().split(/\r?\n/);
+  const head = lines.shift().split(',');
+  return lines.filter(Boolean).map((line) => {
+    const cells = line.split(',');
+    const o = {};
+    head.forEach((h, i) => { o[h] = cells[i] ?? ''; });
+    return o;
+  });
+}
+
+function build(productsObj, priceRows, spotRows) {
+  const products = {};
+  for (const p of Object.values(productsObj)) {
+    products[String(p.id)] = { ...p, id: String(p.id) };
+  }
+  // nazwa wyświetlana: przy dwóch sztabkach o tej samej nazwie dopisujemy SKU
+  const byLabel = {};
+  for (const p of Object.values(products)) {
+    const k = p.metal + '|' + p.label;
+    (byLabel[k] = byLabel[k] || []).push(p);
+  }
+  for (const group of Object.values(byLabel)) {
+    for (const p of group) {
+      p.display = group.length > 1 ? `${p.label} · ${p.sku}` : p.label;
+      p.short = p.label.replace(' (odlewana)', ' odl.') + (group.length > 1 ? ` · ${p.sku}` : '');
+    }
+  }
+
+  const series = {};
+  let lastFetched = '';
+  for (const r of priceRows) {
+    if (!products[r.product_id]) continue;
+    (series[r.product_id] = series[r.product_id] || new Map()).set(r.date, {
+      p: Number(r.price_grosze),
+      s: r.in_stock === '1',
+    });
+    if (r.fetched_at_utc > lastFetched) lastFetched = r.fetched_at_utc;
+  }
+  const allDates = [...new Set(priceRows.map((r) => r.date))].sort();
+  const spot = new Map();
+  for (const r of spotRows) {
+    spot.set(r.date, {
+      gold: Number(r.gold_usd_oz) || null,
+      silver: Number(r.silver_usd_oz) || null,
+      usd: Number(r.usd_pln) || null,
+      when: r.quote_time,
+    });
+  }
+  const first = allDates[0];
+  const last = allDates[allDates.length - 1];
+  return {
+    products,
+    series,
+    spot,
+    readDates: allDates,
+    days: first ? calendar(first, last) : [],
+    first,
+    last,
+    lastFetched,
+  };
+}
+
+// Dane demonstracyjne: losowy spacer zaczepiony o prawdziwe ostatnie ceny.
+function makeDemo(real) {
+  const days = 180;
+  const last = real.last || new Date().toISOString().slice(0, 10);
+  const dates = calendar(addDays(last, -(days - 1)), last);
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const walk = (vol) => {
+    const f = [1];
+    for (let i = 1; i < dates.length; i++) f.push(f[i - 1] * (1 + (rnd() - 0.48) * vol));
+    const end = f[f.length - 1];
+    return f.map((x) => x / end);
+  };
+  const fac = { zloto: walk(0.012), srebro: walk(0.02) };
+  const priceRows = [];
+  const spotRows = [];
+  const lastSpot = real.spot.get(real.last) || { gold: 3786.82, silver: 46.23, usd: 4.10925 };
+  dates.forEach((d, i) => {
+    for (const p of Object.values(real.products)) {
+      const lp = real.series[p.id] && real.series[p.id].get(real.last);
+      if (!lp) continue;
+      const price = Math.round((lp.p * fac[p.metal][i]) / 500) * 500;
+      const inStock = rnd() > 0.03 ? lp.s : !lp.s;
+      priceRows.push({ date: d, fetched_at_utc: d + 'T10:05:00Z', product_id: p.id, sku: p.sku, price_grosze: String(price), in_stock: inStock ? '1' : '0' });
+    }
+    spotRows.push({
+      date: d,
+      gold_usd_oz: String(lastSpot.gold * fac.zloto[i] * (0.99 + rnd() * 0.02)),
+      silver_usd_oz: String(lastSpot.silver * fac.srebro[i] * (0.99 + rnd() * 0.02)),
+      usd_pln: String(lastSpot.usd),
+      quote_time: d + ' 23:57:30',
+    });
+  });
+  const productsObj = {};
+  for (const p of Object.values(real.products)) productsObj[p.id] = p;
+  return build(productsObj, priceRows, spotRows);
+}
+
+// ------------------------------------------------------------ obliczenia
+
+function productsOf(metal) {
+  return Object.values(D.products)
+    .filter((p) => p.metal === metal && D.series[p.id])
+    .sort((a, b) => a.weight_g - b.weight_g || a.label.localeCompare(b.label) || a.sku.localeCompare(b.sku));
+}
+function entries(id) {
+  const m = D.series[id];
+  return m ? [...m.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)) : [];
+}
+function latest(id) {
+  const e = entries(id);
+  return e.length ? { date: e[e.length - 1][0], ...e[e.length - 1][1] } : null;
+}
+function atOrBefore(id, date) {
+  const e = entries(id);
+  for (let i = e.length - 1; i >= 0; i--) if (e[i][0] <= date) return { date: e[i][0], ...e[i][1] };
+  return null;
+}
+function change(id, days) {
+  const e = entries(id);
+  if (e.length < 2) return null;
+  const now = e[e.length - 1];
+  let base;
+  if (days === 'prev') base = e[e.length - 2];
+  else if (days === 'start') base = e[0];
+  else {
+    const target = addDays(now[0], -days);
+    if (e[0][0] > target) return null; // za krótka historia
+    for (let i = e.length - 1; i >= 0; i--) if (e[i][0] <= target) { base = e[i]; break; }
+  }
+  if (!base) return null;
+  const abs = now[1].p - base[1].p;
+  return { abs, pct: abs / base[1].p, from: base[0] };
+}
+function perGram(p, grosze) {
+  return grosze / 100 / p.weight_g;
+}
+function spotAtOrBefore(date) {
+  let best = null;
+  for (const [d, v] of D.spot) if (d <= date && (!best || d > best[0])) best = [d, v];
+  return best ? best[1] : null;
+}
+function premium(p, date, grosze) {
+  const s = spotAtOrBefore(date);
+  if (!s || !s.usd) return null;
+  const usdOz = p.metal === 'zloto' ? s.gold : s.silver;
+  if (!usdOz) return null;
+  const metalValue = (p.weight_g / GRAMS_PER_OZ) * usdOz * s.usd;
+  return grosze / 100 / metalValue - 1;
+}
+
+// ------------------------------------------------------------ kolory i motyw
+
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+function slotColor(slot) {
+  return cssVar(SLOT_VARS[slot]);
+}
+function chartChrome() {
+  return {
+    text: cssVar('--text-primary'),
+    text2: cssVar('--text-secondary'),
+    grid: cssVar('--grid'),
+    axis: cssVar('--axis'),
+    surface: cssVar('--surface-1'),
+  };
+}
+
+const THEMES = ['auto', 'light', 'dark'];
+function applyTheme(t) {
+  if (t === 'auto') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = t;
+  document.getElementById('theme-btn').textContent = 'Motyw: ' + { auto: 'auto', light: 'jasny', dark: 'ciemny' }[t];
+}
+function currentTheme() {
+  return document.documentElement.dataset.theme || 'auto';
+}
+
+// ------------------------------------------------------------ wybór serii
+
+function selectedIds() {
+  return state.selected[state.metal].map((s) => s.id);
+}
+function toggleSeries(id) {
+  const list = state.selected[state.metal];
+  const i = list.findIndex((s) => s.id === id);
+  if (i >= 0) {
+    if (list.length === 1) return; // zostaw przynajmniej jedną
+    list.splice(i, 1);
+  } else {
+    if (list.length >= MAX_SERIES) {
+      const hint = document.getElementById('chips-hint');
+      hint.textContent = `Na wykresie mieści się najwyżej ${MAX_SERIES} sztabek. Odznacz którąś, żeby dodać nową.`;
+      return;
+    }
+    const used = new Set(list.map((s) => s.slot));
+    let slot = 0;
+    while (used.has(slot)) slot++;
+    list.push({ id, slot });
+  }
+  renderChips();
+  renderLine();
+  renderPremium();
+}
+
+// ------------------------------------------------------------ renderowanie
+
+function renderSubtitle() {
+  const el = document.getElementById('subtitle');
+  if (!D.first) {
+    el.textContent = 'Brak danych. Pierwszy odczyt pojawi się po najbliższym uruchomieniu skryptu.';
+    return;
+  }
+  const n = D.readDates.length;
+  let when = '';
+  if (D.lastFetched) {
+    const t = new Date(D.lastFetched);
+    when = t.toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+  el.textContent = `Odczyt raz dziennie ze sklepu Mennicy. Historia od ${fmtDate(D.first)}: ${n} ${n === 1 ? 'odczyt' : n < 5 ? 'odczyty' : 'odczytów'}. Ostatni odczyt: ${when}.`;
+}
+
+function tile(k, v, s, hero = false) {
+  return `<div class="tile${hero ? ' hero' : ''}"><div class="k">${k}</div><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
+}
+function changeTile(title, c) {
+  if (!c) return tile(title, '—', 'za krótka historia');
+  return tile(title, arrow(c.abs) + (c.abs > 0 ? '+' : '') + fmtGrosze(c.abs), `${fmtPct(c.pct, 2)} od ${fmtDate(c.from)}`);
+}
+
+function renderTiles() {
+  const el = document.getElementById('tiles');
+  const p = D.products[state.featured[state.metal]] || productsOf(state.metal)[0];
+  if (!p) { el.innerHTML = ''; return; }
+  const l = latest(p.id);
+  const e = entries(p.id).map(([, v]) => v.p);
+  const prem = premium(p, l.date, l.p);
+  el.innerHTML = [
+    tile(
+      `Sztabka ${METAL_GEN[p.metal]} ${esc(p.display)}`,
+      fmtGrosze(l.p),
+      `${fmtNum(perGram(p, l.p))} zł za gram · ${l.s ? '● na stanie' : '○ brak na stanie'} · ${fmtDate(l.date)}`,
+      true,
+    ),
+    changeTile('Od poprzedniego odczytu', change(p.id, 'prev')),
+    changeTile('7 dni', change(p.id, 7)),
+    changeTile('30 dni', change(p.id, 30)),
+    changeTile(`Od początku`, change(p.id, 'start')),
+    tile('Najniższa / najwyższa', `${fmtGrosze(Math.min(...e))}`, `najwyższa ${fmtGrosze(Math.max(...e))}`),
+    tile('Narzut ponad kruszec', prem == null ? '—' : fmtPct(prem, 1, false), prem == null ? 'brak notowania' : 'cena sztabki vs wartość metalu'),
+  ].join('');
+}
+
+function renderChips() {
+  const el = document.getElementById('chips');
+  const sel = state.selected[state.metal];
+  el.innerHTML = productsOf(state.metal).map((p) => {
+    const s = sel.find((x) => x.id === p.id);
+    const l = latest(p.id);
+    const dot = s ? `background:${slotColor(s.slot)};border-color:${slotColor(s.slot)}` : '';
+    return `<button type="button" class="chip${s ? ' on' : ''}${l && !l.s ? ' oos' : ''}" data-id="${p.id}" aria-pressed="${!!s}" title="${esc(p.name)} (SKU ${p.sku})${l && !l.s ? ', brak na stanie' : ''}"><span class="dot" style="${dot}"></span>${esc(p.display)}</button>`;
+  }).join('');
+}
+
+function rangeDays() {
+  if (!state.range) return D.days;
+  const from = addDays(D.last, -(state.range - 1));
+  return D.days.filter((d) => d >= from);
+}
+
+function valueFor(p, v, base) {
+  if (state.mode === 'perg') return perGram(p, v.p);
+  if (state.mode === 'pct') return base ? (v.p / base - 1) * 100 : null;
+  return v.p / 100;
+}
+function axisFmt(val) {
+  if (state.mode === 'pct') return fmtNum(val, 1) + '%';
+  return fmtNum(val, state.mode === 'perg' && val < 100 ? 2 : 0);
+}
+function tooltipVal(p, v, base) {
+  const parts = [];
+  if (state.mode === 'pln') parts.push(fmtGrosze(v.p));
+  if (state.mode === 'perg') parts.push(`${fmtNum(perGram(p, v.p))} zł/g`, fmtGrosze(v.p));
+  if (state.mode === 'pct') parts.push(base ? fmtPct(v.p / base - 1, 2) : '—', fmtGrosze(v.p));
+  if (!v.s) parts.push('brak na stanie');
+  return parts.join(' · ');
+}
+
+function baseLine(c, opts) {
+  return {
+    animationDuration: 300,
+    textStyle: { fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif', color: c.text2 },
+    grid: { left: 8, right: opts.rightPad || 24, top: opts.legend ? 40 : 16, bottom: opts.bottom || 8, containLabel: true },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'line', lineStyle: { color: c.axis } },
+      backgroundColor: c.surface,
+      borderColor: c.grid,
+      textStyle: { color: c.text, fontSize: 13 },
+    },
+    legend: opts.legend
+      ? { show: true, type: 'scroll', top: 0, left: 0, icon: 'circle', itemWidth: 10, itemHeight: 10, textStyle: { color: c.text2 }, inactiveColor: c.grid }
+      : { show: false },
+  };
+}
+
+function renderLine() {
+  const el = document.getElementById('line-chart');
+  if (!window.echarts) { el.textContent = 'Nie udało się wczytać biblioteki wykresów.'; return; }
+  const c = chartChrome();
+  const days = rangeDays();
+  const sel = state.selected[state.metal];
+  const single = sel.length === 1;
+  const title = { pln: 'Cena w czasie', perg: 'Cena za gram w czasie', pct: 'Zmiana ceny od początku zakresu' }[state.mode];
+  document.getElementById('chart-title').textContent = single ? `${title}: ${D.products[sel[0].id].display}` : title;
+
+  const series = sel.map(({ id, slot }) => {
+    const p = D.products[id];
+    const m = D.series[id];
+    const firstInRange = days.map((d) => m.get(d)).find(Boolean);
+    const base = firstInRange ? firstInRange.p : null;
+    const color = slotColor(slot);
+    return {
+      name: p.display,
+      type: 'line',
+      color,
+      lineStyle: { width: 2, color },
+      showSymbol: days.length <= 45,
+      symbol: 'circle',
+      symbolSize: 8,
+      itemStyle: { color, borderColor: c.surface, borderWidth: 2 },
+      connectNulls: false,
+      emphasis: { focus: 'series' },
+      endLabel: sel.length >= 2 && sel.length <= 4 ? { show: true, formatter: '{a}', color: c.text2, fontSize: 12 } : { show: false },
+      data: days.map((d) => {
+        const v = m.get(d);
+        return { value: [d, v ? valueFor(p, v, base) : null], raw: v || null, base };
+      }),
+    };
+  });
+
+  const opt = baseLine(c, { legend: !single, rightPad: sel.length >= 2 && sel.length <= 4 ? 110 : 24, bottom: days.length > 60 ? 48 : 8 });
+  opt.tooltip.formatter = (items) => {
+    if (!items.length) return '';
+    const d = items[0].value[0];
+    const rows = items.map((it) => {
+      const p = Object.values(D.products).find((x) => x.display === it.seriesName && x.metal === state.metal);
+      const raw = it.data.raw;
+      return `<div style="display:flex;gap:8px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:${it.color};display:inline-block"></span><span>${esc(it.seriesName)}</span><b style="margin-left:auto;padding-left:12px">${raw ? tooltipVal(p, raw, it.data.base) : 'brak odczytu'}</b></div>`;
+    });
+    return `<div style="margin-bottom:4px">${fmtDate(d)}</div>${rows.join('')}`;
+  };
+  opt.xAxis = {
+    type: 'time',
+    min: days[0],
+    max: days[days.length - 1],
+    axisLine: { lineStyle: { color: c.axis } },
+    axisTick: { show: false },
+    axisLabel: { color: c.text2, hideOverlap: true, formatter: (v) => { const t = new Date(v); return `${t.getDate()}.${String(t.getMonth() + 1).padStart(2, '0')}`; } },
+    splitLine: { show: false },
+  };
+  opt.yAxis = {
+    type: 'value',
+    scale: state.mode !== 'pct',
+    axisLabel: { color: c.text2, formatter: axisFmt },
+    splitLine: { lineStyle: { color: c.grid } },
+  };
+  if (days.length > 60) {
+    opt.dataZoom = [{ type: 'slider', height: 22, bottom: 8, borderColor: c.grid, fillerColor: 'rgba(128,128,128,0.15)', textStyle: { color: c.text2 }, labelFormatter: (v) => fmtDate(new Date(v).toISOString().slice(0, 10)) }];
+  }
+  opt.series = series;
+  charts.line.setOption(opt, true);
+}
+
+function renderTable() {
+  const tbody = document.querySelector('#bars-table tbody');
+  const last30 = calendar(addDays(D.last, -29), D.last);
+  const rows = productsOf(state.metal).map((p) => {
+    const l = latest(p.id);
+    const c1 = change(p.id, 'prev');
+    return { p, l, c1, perg: perGram(p, l.p), prem: premium(p, l.date, l.p) };
+  });
+  const k = state.sort.key;
+  const val = (r) => ({ weight: r.p.weight_g, price: r.l.p, perg: r.perg, d1: r.c1 ? r.c1.pct : -Infinity, premium: r.prem ?? -Infinity, stock: r.l.s ? 1 : 0 }[k]);
+  rows.sort((a, b) => (val(a) - val(b)) * (state.sort.asc ? 1 : -1) || a.p.weight_g - b.p.weight_g);
+
+  tbody.innerHTML = rows.map(({ p, l, c1, perg, prem }) => {
+    const strip = last30.map((d) => {
+      const v = D.series[p.id].get(d);
+      const cls = !v ? 'none' : v.s ? 'on' : '';
+      const t = `${fmtDate(d)}: ${!v ? 'brak odczytu' : v.s ? 'na stanie' : 'brak na stanie'}`;
+      return `<i class="${cls}" title="${t}"></i>`;
+    }).join('');
+    const ch = c1 ? `${arrow(c1.abs)}${fmtPct(c1.pct, 2)}` : '—';
+    return `<tr data-id="${p.id}" class="${state.featured[state.metal] === p.id ? 'featured' : ''}">
+      <td>${esc(p.label)} <span class="sku">SKU ${esc(p.sku)}</span></td>
+      <td class="num">${fmtGrosze(l.p)}</td>
+      <td class="num">${fmtNum(perg)}</td>
+      <td class="num" title="${c1 ? `${fmtGrosze(c1.abs)} od ${fmtDate(c1.from)}` : 'za krótka historia'}">${ch}</td>
+      <td class="num">${prem == null ? '—' : fmtPct(prem, 1, false)}</td>
+      <td><span class="badge ${l.s ? '' : 'off'}">${l.s ? '● na stanie' : '○ brak'}</span></td>
+      <td><span class="strip" aria-label="Dostępność w ostatnich 30 dniach">${strip}</span></td>
+      <td><a href="${esc(p.url)}" target="_blank" rel="noopener" class="small">sklep ↗</a></td>
+    </tr>`;
+  }).join('');
+
+  document.querySelectorAll('#bars-table th[data-sort]').forEach((th) => {
+    th.classList.toggle('sorted', th.dataset.sort === k);
+    th.classList.toggle('asc', th.dataset.sort === k && state.sort.asc);
+  });
+}
+
+function renderPerGram() {
+  const el = document.getElementById('perg-chart');
+  if (!window.echarts) { el.textContent = 'Nie udało się wczytać biblioteki wykresów.'; return; }
+  const c = chartChrome();
+  const color = slotColor(0);
+  const ps = productsOf(state.metal);
+  const data = ps.map((p) => {
+    const l = latest(p.id);
+    return {
+      name: p.short,
+      value: Number(perGram(p, l.p).toFixed(2)),
+      p, l,
+      itemStyle: { color, opacity: l.s ? 1 : 0.35, borderRadius: [4, 4, 0, 0] },
+    };
+  });
+  const inStock = data.filter((d) => d.l.s);
+  const note = document.getElementById('perg-note');
+  if (inStock.length >= 2) {
+    const a = inStock[0];
+    const b = inStock[inStock.length - 1];
+    note.textContent = `Najmniejsza dostępna sztabka (${a.p.display}) kosztuje ${fmtNum(a.value)} zł za gram, największa (${b.p.display}) ${fmtNum(b.value)} zł. Bladsze słupki to sztabki, których teraz nie ma na stanie.`;
+  } else {
+    note.textContent = 'Bladsze słupki to sztabki, których teraz nie ma na stanie.';
+  }
+  charts.perg.setOption({
+    animationDuration: 300,
+    textStyle: { fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif', color: c.text2 },
+    grid: { left: 8, right: 8, top: 16, bottom: 8, containLabel: true },
+    tooltip: {
+      trigger: 'item',
+      backgroundColor: c.surface,
+      borderColor: c.grid,
+      textStyle: { color: c.text, fontSize: 13 },
+      formatter: (it) => `${esc(it.data.p.display)}<br><b>${fmtNum(it.value)} zł za gram</b><br>${fmtGrosze(it.data.l.p)} · ${it.data.l.s ? 'na stanie' : 'brak na stanie'}`,
+    },
+    xAxis: {
+      type: 'category',
+      data: data.map((d) => d.name),
+      axisLine: { lineStyle: { color: c.axis } },
+      axisTick: { show: false },
+      axisLabel: { color: c.text2, rotate: data.length > 8 ? 40 : 0, interval: 0, fontSize: 11 },
+    },
+    yAxis: { type: 'value', axisLabel: { color: c.text2, formatter: (v) => fmtNum(v, 0) }, splitLine: { lineStyle: { color: c.grid } } },
+    series: [{ type: 'bar', data, barMaxWidth: 28, barCategoryGap: '25%' }],
+  }, true);
+}
+
+function renderPremium() {
+  const el = document.getElementById('premium-chart');
+  if (!window.echarts) { el.textContent = 'Nie udało się wczytać biblioteki wykresów.'; return; }
+  const c = chartChrome();
+  const days = rangeDays();
+  const sel = state.selected[state.metal];
+  const s = spotAtOrBefore(D.last);
+  const note = document.getElementById('premium-note');
+  if (!s) {
+    note.textContent = 'Brak notowań kruszcu.';
+  } else {
+    const usdOz = state.metal === 'zloto' ? s.gold : s.silver;
+    note.textContent = `Ostatnie notowanie ze strony odkupu: ${fmtNum(usdOz)} USD/oz, USD/PLN ${fmtNum(s.usd, 4)} (z ${s.when}). ` +
+      (state.metal === 'srebro' ? 'W cenie srebra jest 23% VAT, więc narzut nie spadnie poniżej ok. 23%.' : 'Złoto inwestycyjne jest zwolnione z VAT.') +
+      ' Wykres pokazuje sztabki zaznaczone na wykresie głównym.';
+  }
+  const series = sel.map(({ id, slot }) => {
+    const p = D.products[id];
+    const color = slotColor(slot);
+    return {
+      name: p.display,
+      type: 'line',
+      color,
+      lineStyle: { width: 2, color },
+      showSymbol: days.length <= 45,
+      symbol: 'circle',
+      symbolSize: 8,
+      itemStyle: { color, borderColor: c.surface, borderWidth: 2 },
+      connectNulls: false,
+      data: days.map((d) => {
+        const v = D.series[id].get(d);
+        const pr = v ? premium(p, d, v.p) : null;
+        return [d, pr == null ? null : Number((pr * 100).toFixed(2))];
+      }),
+    };
+  });
+  const opt = baseLine(c, { legend: sel.length > 1 });
+  opt.tooltip.formatter = (items) => {
+    if (!items.length) return '';
+    const rows = items.map((it) => `<div style="display:flex;gap:8px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:${it.color};display:inline-block"></span><span>${esc(it.seriesName)}</span><b style="margin-left:auto;padding-left:12px">${it.value[1] == null ? '—' : fmtNum(it.value[1], 1) + '%'}</b></div>`);
+    return `<div style="margin-bottom:4px">${fmtDate(items[0].value[0])}</div>${rows.join('')}`;
+  };
+  opt.xAxis = {
+    type: 'time', min: days[0], max: days[days.length - 1],
+    axisLine: { lineStyle: { color: c.axis } }, axisTick: { show: false },
+    axisLabel: { color: c.text2, hideOverlap: true, formatter: (v) => { const t = new Date(v); return `${t.getDate()}.${String(t.getMonth() + 1).padStart(2, '0')}`; } },
+  };
+  opt.yAxis = { type: 'value', scale: true, axisLabel: { color: c.text2, formatter: (v) => fmtNum(v, 0) + '%' }, splitLine: { lineStyle: { color: c.grid } } };
+  opt.series = series;
+  charts.premium.setOption(opt, true);
+}
+
+function renderAll() {
+  document.querySelectorAll('.metal-tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.metal === state.metal)));
+  document.querySelectorAll('#range-seg button').forEach((b) => b.classList.toggle('on', Number(b.dataset.range) === state.range));
+  document.querySelectorAll('#mode-seg button').forEach((b) => b.classList.toggle('on', b.dataset.mode === state.mode));
+  renderSubtitle();
+  renderTiles();
+  renderChips();
+  renderTable();
+  if (window.echarts) {
+    renderLine();
+    renderPerGram();
+    renderPremium();
+  }
+}
+
+// ------------------------------------------------------------ start
+
+function wire() {
+  document.querySelectorAll('.metal-tabs button').forEach((b) => b.addEventListener('click', () => { state.metal = b.dataset.metal; renderAll(); }));
+  document.querySelectorAll('#range-seg button').forEach((b) => b.addEventListener('click', () => { state.range = Number(b.dataset.range); renderAll(); }));
+  document.querySelectorAll('#mode-seg button').forEach((b) => b.addEventListener('click', () => { state.mode = b.dataset.mode; renderAll(); }));
+  document.getElementById('chips').addEventListener('click', (e) => {
+    const b = e.target.closest('.chip');
+    if (b) toggleSeries(b.dataset.id);
+  });
+  document.querySelector('#bars-table tbody').addEventListener('click', (e) => {
+    if (e.target.closest('a')) return;
+    const tr = e.target.closest('tr[data-id]');
+    if (!tr) return;
+    state.featured[state.metal] = tr.dataset.id;
+    renderTiles();
+    renderTable();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  document.querySelectorAll('#bars-table th[data-sort]').forEach((th) => th.addEventListener('click', () => {
+    const key = th.dataset.sort;
+    state.sort = { key, asc: state.sort.key === key ? !state.sort.asc : true };
+    renderTable();
+  }));
+  document.getElementById('theme-btn').addEventListener('click', () => {
+    const next = THEMES[(THEMES.indexOf(currentTheme()) + 1) % THEMES.length];
+    applyTheme(next);
+    try { localStorage.setItem('theme', next); } catch (_) { /* tryb prywatny */ }
+    renderAll();
+  });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (currentTheme() === 'auto') renderAll(); });
+  window.addEventListener('resize', () => Object.values(charts).forEach((ch) => ch.resize()));
+}
+
+async function main() {
+  let saved = 'auto';
+  try { saved = localStorage.getItem('theme') || 'auto'; } catch (_) { /* brak dostępu */ }
+  applyTheme(THEMES.includes(saved) ? saved : 'auto');
+
+  try {
+    const [prodText, priceText, spotText] = await Promise.all([
+      loadText('data/products.json'),
+      loadText('data/prices.csv'),
+      loadText('data/spot.csv').catch(() => 'date\n'),
+    ]);
+    D = build(JSON.parse(prodText), parseCsv(priceText), parseCsv(spotText));
+  } catch (err) {
+    document.getElementById('subtitle').textContent = 'Nie udało się wczytać danych: ' + err.message;
+    return;
+  }
+  if (state.demo) {
+    D = makeDemo(D);
+    document.getElementById('demo-banner').hidden = false;
+  }
+  if (!D.first) { renderSubtitle(); return; }
+
+  for (const metal of ['zloto', 'srebro']) {
+    const ps = productsOf(metal);
+    if (!D.products[state.featured[metal]] || !D.series[state.featured[metal]]) state.featured[metal] = ps[0] ? ps[0].id : null;
+    if (state.featured[metal]) state.selected[metal] = [{ id: state.featured[metal], slot: 0 }];
+  }
+
+  if (window.echarts) {
+    charts.line = echarts.init(document.getElementById('line-chart'));
+    charts.perg = echarts.init(document.getElementById('perg-chart'));
+    charts.premium = echarts.init(document.getElementById('premium-chart'));
+  }
+  wire();
+  renderAll();
+}
+
+main();

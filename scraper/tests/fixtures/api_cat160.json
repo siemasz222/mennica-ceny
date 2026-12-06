@@ -1,0 +1,632 @@
+[
+ {
+  "id": 152022,
+  "name": "Sztabka Złota &#8211; Mennica Polska &#8211; 100 g (odlewana)",
+  "sku": "8118582",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-mennica-polska-100-g-odlewana/",
+  "prices": {
+   "price": "5403000",
+   "regular_price": "5403000",
+   "sale_price": "5403000",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": false
+ },
+ {
+  "id": 151175,
+  "name": "Zestaw 3 sztabek 0,5g Au – Sztabki złota Mennicy Polskiej",
+  "sku": "6205020",
+  "permalink": "https://inwestycje.mennica.com.pl/./zestaw-3-sztabek-05g-au-sztabki-zlota-mennicy-polskiej/",
+  "prices": {
+   "price": "87000",
+   "regular_price": "87000",
+   "sale_price": "87000",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 151167,
+  "name": "Zestaw 3 sztabek 2g Au – Sztabki złota Mennicy Polskiej",
+  "sku": "6205021",
+  "permalink": "https://inwestycje.mennica.com.pl/./zestaw-3-sztabek-2g-au-sztabki-zlota-mennicy-polskiej/",
+  "prices": {
+   "price": "328500",
+   "regular_price": "328500",
+   "sale_price": "328500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 18956,
+  "name": "Sztabka Złota &#8211; Mennica Polska &#8211; 0,25 g",
+  "sku": "8118446",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-mennica-polska-025-g-2/",
+  "prices": {
+   "price": "18000",
+   "regular_price": "18000",
+   "sale_price": "18000",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 18955,
+  "name": "Sztabka Złota &#8211; Mennica Polska &#8211; 0,5 g",
+  "sku": "8118447",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-mennica-polska-05-g-2/",
+  "prices": {
+   "price": "35500",
+   "regular_price": "35500",
+   "sale_price": "35500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 3780,
+  "name": "Sztabka Złota &#8211; Mennica Polska &#8211; 1 g",
+  "sku": "8111545",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-mennica-polska-1-g/",
+  "prices": {
+   "price": "68000",
+   "regular_price": "68000",
+   "sale_price": "68000",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 8066,
+  "name": "Zestaw 3 sztabek 1g Au &#8211; Sztabki złota Mennicy Polskiej",
+  "sku": "6203170",
+  "permalink": "https://inwestycje.mennica.com.pl/./zestaw-3-sztabek-1g-au-sztabki-zlota-mennicy-polskiej/",
+  "prices": {
+   "price": "167500",
+   "regular_price": "167500",
+   "sale_price": "167500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 142977,
+  "name": "Sztabka Złota &#8211; Mennica Polska &#8211; 2 g",
+  "sku": "8111546",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-mennica-polska-2-g/",
+  "prices": {
+   "price": "122500",
+   "regular_price": "122500",
+   "sale_price": "122500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 3807,
+  "name": "Sztabka Złota &#8211; Mennica Polska &#8211; 5 g",
+  "sku": "8110441",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-mennica-polska-5-g/",
+  "prices": {
+   "price": "282500",
+   "regular_price": "282500",
+   "sale_price": "282500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 7737,
+  "name": "Sztabka Złota &#8211; Mennica Polska &#8211; 10 g",
+  "sku": "5508151",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-mennica-polska-10-g-2/",
+  "prices": {
+   "price": "560500",
+   "regular_price": "560500",
+   "sale_price": "560500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": false
+ },
+ {
+  "id": 4395,
+  "name": "Sztabka Złota &#8211; Mennica Polska &#8211; 10 g",
+  "sku": "8110442",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-mennica-polska-10-g/",
+  "prices": {
+   "price": "560500",
+   "regular_price": "560500",
+   "sale_price": "560500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 3753,
+  "name": "Sztabka Złota &#8211; Mennica Polska &#8211; 20 g",
+  "sku": "8110443",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-mennica-polska-20-g/",
+  "prices": {
+   "price": "1105500",
+   "regular_price": "1105500",
+   "sale_price": "1105500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 3972,
+  "name": "Sztabka Złota &#8211; Mennica Polska &#8211; 1 oz",
+  "sku": "8110444",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-mennica-polska-1-oz/",
+  "prices": {
+   "price": "1703500",
+   "regular_price": "1703500",
+   "sale_price": "1703500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 36868,
+  "name": "Zestaw 2 sztabek 20g Au &#8211; Sztabki złota Mennicy Polskiej",
+  "sku": "6204690",
+  "permalink": "https://inwestycje.mennica.com.pl/./zestaw-2-sztabek-20g-au-sztabki-zlota-mennicy-polskiej/",
+  "prices": {
+   "price": "2091000",
+   "regular_price": "2091000",
+   "sale_price": "2091000",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": false
+ },
+ {
+  "id": 10926,
+  "name": "Zestaw 3 sztabek 10g Au &#8211; Sztabki złota Mennicy Polskiej",
+  "sku": "6204594",
+  "permalink": "https://inwestycje.mennica.com.pl/./zestaw-3-sztabek-10g-au-sztabki-zlota-mennicy-polskiej/",
+  "prices": {
+   "price": "1549000",
+   "regular_price": "1549000",
+   "sale_price": "1549000",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": false
+ },
+ {
+  "id": 3754,
+  "name": "Sztabka Złota &#8211; Mennica Polska &#8211; 50 g",
+  "sku": "8110445",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-mennica-polska-50-g-3/",
+  "prices": {
+   "price": "2701500",
+   "regular_price": "2701500",
+   "sale_price": "2701500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 7638,
+  "name": "Zestaw 2 sztabek 31,1g Au &#8211; Sztabki złota Mennicy Polskiej",
+  "sku": "6202673",
+  "permalink": "https://inwestycje.mennica.com.pl/./zestaw-2-sztabek-311g-au-sztabki-zlota-mennicy-polskiej/",
+  "prices": {
+   "price": "3236500",
+   "regular_price": "3236500",
+   "sale_price": "3236500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": false
+ },
+ {
+  "id": 10014,
+  "name": "Zestaw 2 sztabek 50g Au &#8211; Sztabki złota Mennicy Polskiej",
+  "sku": "6202710",
+  "permalink": "https://inwestycje.mennica.com.pl/./zestaw-2-sztabek-50g-au-sztabki-zlota-mennicy-polskiej/",
+  "prices": {
+   "price": "5118000",
+   "regular_price": "5118000",
+   "sale_price": "5118000",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": false
+ },
+ {
+  "id": 40775,
+  "name": "Sztabka Złota &#8211; Mennica Polska &#8211; 100 g",
+  "sku": "8110446",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-mennica-polska-100-g-2/",
+  "prices": {
+   "price": "5153000",
+   "regular_price": "5153000",
+   "sale_price": "5153000",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 38350,
+  "name": "Zestaw sztabek 100g + 31,1g &#8211; Sztabki złota Mennicy Polskiej",
+  "sku": "6204701",
+  "permalink": "https://inwestycje.mennica.com.pl/./zestaw-sztabek-100g-311g-sztabki-zlota-mennicy-polskiej/",
+  "prices": {
+   "price": "6677000",
+   "regular_price": "6677000",
+   "sale_price": "6677000",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": false
+ },
+ {
+  "id": 38394,
+  "name": "Zestaw sztabek 100g + 50g &#8211; Sztabki złota Mennicy Polskiej",
+  "sku": "6204700",
+  "permalink": "https://inwestycje.mennica.com.pl/./zestaw-sztabek-100g-50g-sztabki-zlota-mennicy-polskiej/",
+  "prices": {
+   "price": "7639500",
+   "regular_price": "7639500",
+   "sale_price": "7639500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": false
+ },
+ {
+  "id": 7739,
+  "name": "Sztabka Złota &#8211; Mennica Polska &#8211; 100 g (odlewana)",
+  "sku": "5505135",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-mennica-polska-100-g-odlewana-3/",
+  "prices": {
+   "price": "5133000",
+   "regular_price": "5133000",
+   "sale_price": "5133000",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": false
+ },
+ {
+  "id": 136779,
+  "name": "Zestaw 5 sztabek 100g Sztabki złota Mennicy Polskiej",
+  "sku": "6205004",
+  "permalink": "https://inwestycje.mennica.com.pl/./zestaw-5-sztabek-100g-sztabki-zlota-mennicy-polskiej/",
+  "prices": {
+   "price": "25640000",
+   "regular_price": "25640000",
+   "sale_price": "25640000",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": false
+ },
+ {
+  "id": 14983,
+  "name": "Zestaw 2 sztabek 100g Au &#8211; Sztabki złota Mennicy Polskiej",
+  "sku": "6202660",
+  "permalink": "https://inwestycje.mennica.com.pl/./zestaw-2-sztabek-100g-au-sztabki-zlota-mennicy-polskiej/",
+  "prices": {
+   "price": "10776500",
+   "regular_price": "10776500",
+   "sale_price": "10776500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": false
+ },
+ {
+  "id": 20217,
+  "name": "Sztabka Złota &#8211; Mennica Polska &#8211; 250 g (odlewana)",
+  "sku": "8118583",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-mennica-polska-250-g-odlewana-2/",
+  "prices": {
+   "price": "13445500",
+   "regular_price": "13445500",
+   "sale_price": "13445500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": false
+ },
+ {
+  "id": 20216,
+  "name": "Sztabka Złota &#8211; Mennica Polska &#8211; 500 g (odlewana)",
+  "sku": "8118581",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-mennica-polska-500-g-odlewana/",
+  "prices": {
+   "price": "26766000",
+   "regular_price": "26766000",
+   "sale_price": "26766000",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": false
+ },
+ {
+  "id": 7589,
+  "name": "Sztabka Złota &#8211; Mennica Polska &#8211; 250 g (odlewana)",
+  "sku": "5505136",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-mennica-polska-250-g-odlewana/",
+  "prices": {
+   "price": "12814000",
+   "regular_price": "12814000",
+   "sale_price": "12814000",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 7507,
+  "name": "Sztabka Złota &#8211; Umicore &#8211; 500 g",
+  "sku": "5503020",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-umicore-500-g/",
+  "prices": {
+   "price": "25340000",
+   "regular_price": "25340000",
+   "sale_price": "25340000",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": false
+ },
+ {
+  "id": 70221,
+  "name": "Sztabka Złota &#8211; KGHM &#8211; 31,1 g",
+  "sku": "5508977",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-kghm-311-g/",
+  "prices": {
+   "price": "1703500",
+   "regular_price": "1703500",
+   "sale_price": "1703500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": false
+ },
+ {
+  "id": 70220,
+  "name": "Sztabka Złota &#8211; KGHM &#8211; 50 g",
+  "sku": "5508978",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-kghm-50-g/",
+  "prices": {
+   "price": "2701500",
+   "regular_price": "2701500",
+   "sale_price": "2701500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": false
+ },
+ {
+  "id": 70219,
+  "name": "Sztabka Złota &#8211; KGHM &#8211; 100 g",
+  "sku": "5508979",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-kghm-100-g/",
+  "prices": {
+   "price": "5108000",
+   "regular_price": "5108000",
+   "sale_price": "5108000",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": false
+ },
+ {
+  "id": 3902,
+  "name": "Sztabka Złota &#8211; Heraeus &#8211; 5 g",
+  "sku": "5505170",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-au9999-heraeus-5g/",
+  "prices": {
+   "price": "282500",
+   "regular_price": "282500",
+   "sale_price": "282500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 132099,
+  "name": "Sztabka Złota &#8211; Argor Heraeus &#8211; 5 g",
+  "sku": "5509119",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-argor-heraeus-5-g/",
+  "prices": {
+   "price": "282500",
+   "regular_price": "282500",
+   "sale_price": "282500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": false
+ },
+ {
+  "id": 132120,
+  "name": "Sztabka Złota &#8211; Argor Heraeus &#8211; 10 g",
+  "sku": "5509118",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-argor-heraeus-10-g/",
+  "prices": {
+   "price": "525500",
+   "regular_price": "525500",
+   "sale_price": "525500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 7675,
+  "name": "Sztabka Złota &#8211; Heraeus &#8211; 10 g",
+  "sku": "5504030",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-heraeus-10-g/",
+  "prices": {
+   "price": "560500",
+   "regular_price": "560500",
+   "sale_price": "560500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": false
+ },
+ {
+  "id": 3670,
+  "name": "Sztabka Złota &#8211; Heraeus &#8211; 20 g",
+  "sku": "5505169",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-heraeus-20-g/",
+  "prices": {
+   "price": "1105500",
+   "regular_price": "1105500",
+   "sale_price": "1105500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 132124,
+  "name": "Sztabka Złota &#8211; Argor Heraeus &#8211; 20 g",
+  "sku": "5509117",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-argor-heraeus-20-g/",
+  "prices": {
+   "price": "1105500",
+   "regular_price": "1105500",
+   "sale_price": "1105500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 132129,
+  "name": "Sztabka Złota &#8211; Argor Heraeus &#8211; 31,1 g",
+  "sku": "5509116",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-argor-heraeus-311-g/",
+  "prices": {
+   "price": "1703500",
+   "regular_price": "1703500",
+   "sale_price": "1703500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 7510,
+  "name": "Sztabka Złota &#8211; Heraeus &#8211; 31,1 g",
+  "sku": "5503010",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-au9999-heraeus-31-1g/",
+  "prices": {
+   "price": "1703500",
+   "regular_price": "1703500",
+   "sale_price": "1703500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 139577,
+  "name": "Sztabka Złota &#8211; Argor Heraeus &#8211; 50 g",
+  "sku": "5509142",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-argor-heraeus-50-g/",
+  "prices": {
+   "price": "2701500",
+   "regular_price": "2701500",
+   "sale_price": "2701500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 7512,
+  "name": "Sztabka Złota &#8211; Heraeus &#8211; 50 g",
+  "sku": "5503011",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-heraeus-50-g/",
+  "prices": {
+   "price": "2701500",
+   "regular_price": "2701500",
+   "sale_price": "2701500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 7774,
+  "name": "Sztabka Złota &#8211; Heraeus &#8211; 100 g",
+  "sku": "5503012",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-heraeus-100-g/",
+  "prices": {
+   "price": "5378000",
+   "regular_price": "5378000",
+   "sale_price": "5378000",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 143685,
+  "name": "Sztabka Złota &#8211; Argor Heraeus &#8211; 100 g",
+  "sku": "5509143",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-argor-heraeus-100-g/",
+  "prices": {
+   "price": "5378000",
+   "regular_price": "5378000",
+   "sale_price": "5378000",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 7508,
+  "name": "Sztabka Złota &#8211; Umicore &#8211; 250 g",
+  "sku": "5503036",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-umicore-250-g/",
+  "prices": {
+   "price": "12757500",
+   "regular_price": "12757500",
+   "sale_price": "12757500",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": true
+ },
+ {
+  "id": 20215,
+  "name": "Sztabka Złota &#8211; Mennica Polska &#8211; 1000g",
+  "sku": "8118585",
+  "permalink": "https://inwestycje.mennica.com.pl/./sztabka-zlota-mennica-polska-1000-g/",
+  "prices": {
+   "price": "53532000",
+   "regular_price": "53532000",
+   "sale_price": "53532000",
+   "currency_code": "PLN",
+   "currency_minor_unit": 2
+  },
+  "is_in_stock": false
+ }
+]
