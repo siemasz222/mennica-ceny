@@ -111,8 +111,8 @@ Testy działają na odpowiedziach API i HTML zapisanych dzisiaj, więc wykryją,
 
 ## Harmonogram na GitHub Actions
 
-- Cron `0 10 * * *` w UTC, czyli 11:00 zimą i 12:00 latem w Polsce. GitHub potrafi spóźnić start o kilka do kilkudziesięciu minut. Godzinę zmienia się jedną linijką.
-- Zapasowy cron `0 15 * * *`, który robi cokolwiek tylko wtedy, gdy poranny przebieg nie zapisał danych z tego dnia. Nadal powstaje jeden odczyt dziennie.
+- Cron `7 10 * * *` w UTC (pierwotnie `0 10`, ale 2026-12-07 GitHub pominął start o pełnej godzinie), czyli 11:07 zimą i 12:07 latem w Polsce. GitHub potrafi spóźnić start o kilka do kilkudziesięciu minut. Godzinę zmienia się jedną linijką.
+- Zapasowe crony `37 10`, `23 12` i `13 15`, które robią cokolwiek tylko wtedy, gdy poranny przebieg nie zapisał danych z tego dnia. Nadal powstaje jeden odczyt dziennie.
 - Przycisk „Run workflow” do ręcznego uruchomienia.
 - Trzy próby z przerwą, zanim przebieg uzna się za nieudany.
 - Dane trafiają do repozytorium jako commit od `github-actions[bot]`.
