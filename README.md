@@ -7,7 +7,7 @@ Codzienny zapis cen sztabek złota i srebra Mennicy Polskiej ze sklepu
 - `scraper/fetch_prices.py` pobiera ceny (API sklepu, sprawdzone ceną ze strony produktu) i notowania kruszcu ze stron odkupu.
 - `docs/data/` to zebrane dane: `prices.csv` (ceny w groszach), `spot.csv` (USD/oz i USD/PLN), `products.json` (opis sztabek).
 - `docs/` to dashboard publikowany przez GitHub Pages. `?demo=1` pokazuje go na losowych danych testowych.
-- `.github/workflows/daily.yml` uruchamia odczyt codziennie o 10:07 UTC (11:07 zimą, 12:07 latem), z zapasowymi przebiegami o 10:37, 12:23 i 15:13 UTC. Minuty są celowo nierówne, bo starty o pełnej godzinie GitHub często opóźnia albo pomija.
+- `.github/workflows/daily.yml` uruchamia odczyt codziennie o 10:07 czasu polskiego przez cały rok (crony 8:07 i 9:07 UTC, przebieg przed 10:00 w Polsce jest pomijany), z zapasowymi przebiegami o 9:37, 11:23 i 14:13 UTC. Minuty są celowo nierówne, bo starty o pełnej godzinie GitHub często opóźnia albo pomija.
 
 ## Lokalnie
 
