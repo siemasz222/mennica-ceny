@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ceny sztabek Mennicy</title>
   <meta name="description" content="Historia cen sztabek złota i srebra Mennicy Polskiej, odczytywanych raz dziennie ze sklepu inwestycje.mennica.com.pl.">
+  <meta name="theme-color" content="#1b1407">
   <link rel="stylesheet" href="style.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js" defer></script>
   <script src="app.js" defer></script>
@@ -15,18 +16,28 @@
     <a href="./">Pokaż prawdziwe dane</a>
   </div>
 
-  <header class="page-head">
-    <div>
-      <h1>Ceny sztabek Mennicy Polskiej</h1>
-      <p class="sub" id="subtitle">Wczytuję dane…</p>
+  <header class="hero">
+    <div class="page-head">
+      <div class="titles">
+        <div class="eyebrow">Notowania dzienne</div>
+        <h1>Ceny sztabek Mennicy Polskiej</h1>
+        <p class="sub" id="subtitle">Wczytuję dane…</p>
+      </div>
+      <div class="head-actions">
+        <div class="head-buttons">
+          <button type="button" id="refresh-btn" class="gold-btn" title="Pobierz najnowsze opublikowane dane bez przeładowania strony"><span class="ico" aria-hidden="true">⟳</span>Odśwież dane</button>
+          <button type="button" id="theme-btn" class="ghost-btn" title="Zmień motyw">Motyw: auto</button>
+        </div>
+        <div class="refresh-status" id="refresh-status" role="status" aria-live="polite"></div>
+        <a class="run-link" href="https://github.com/siemasz222/mennica-ceny/actions/workflows/daily.yml" target="_blank" rel="noopener" title="Strona workflow na GitHubie. Przycisk „Run workflow” widzi tylko właściciel repozytorium.">Wymuś nowy odczyt ze sklepu (GitHub) ↗</a>
+      </div>
     </div>
-    <button type="button" id="theme-btn" class="ghost-btn" title="Zmień motyw">Motyw: auto</button>
   </header>
 
   <main>
     <div class="metal-tabs" role="tablist" aria-label="Metal">
-      <button type="button" role="tab" data-metal="zloto" aria-selected="true">Złoto</button>
-      <button type="button" role="tab" data-metal="srebro" aria-selected="false">Srebro</button>
+      <button type="button" role="tab" data-metal="zloto" aria-selected="true"><span class="coin" aria-hidden="true"></span>Złoto</button>
+      <button type="button" role="tab" data-metal="srebro" aria-selected="false"><span class="coin" aria-hidden="true"></span>Srebro</button>
     </div>
 
     <section class="tiles" id="tiles" aria-live="polite"></section>
@@ -75,6 +86,12 @@
           </thead>
           <tbody></tbody>
         </table>
+      </div>
+      <div class="legend" aria-label="Legenda paska dostępności">
+        <span><i class="on"></i>na stanie</span>
+        <span><i class="off"></i>brak na stanie</span>
+        <span><i class="none"></i>brak odczytu tego dnia</span>
+        <span><i class="today"></i>ostatni odczyt</span>
       </div>
     </section>
 

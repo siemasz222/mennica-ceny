@@ -48,6 +48,9 @@ function fmtDate(iso) {
 function daysWord(n) {
   return n === 1 ? 'dzień' : 'dni';
 }
+function stockPill(inStock, short = false) {
+  return inStock ? '<span class="pill on">na stanie</span>' : `<span class="pill off">${short ? 'brak' : 'brak na stanie'}</span>`;
+}
 function arrow(x) {
   return x > 0 ? '▲ ' : x < 0 ? '▼ ' : '';
 }
@@ -237,6 +240,20 @@ function cssVar(name) {
 function slotColor(slot) {
   return cssVar(SLOT_VARS[slot]);
 }
+// Pionowy gradient z koloru serii do przezroczystości (pod wykresem liniowym).
+function fade(color, top, bottom) {
+  if (!window.echarts) return color;
+  return new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+    { offset: 0, color: withAlpha(color, top) },
+    { offset: 1, color: withAlpha(color, bottom) },
+  ]);
+}
+function withAlpha(hex, a) {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+}
 function chartChrome() {
   return {
     text: cssVar('--text-primary'),
@@ -301,12 +318,13 @@ function renderSubtitle() {
   el.textContent = `Odczyt raz dziennie ze sklepu Mennicy. Historia od ${fmtDate(D.first)}: ${n} ${n === 1 ? 'odczyt' : n < 5 ? 'odczyty' : 'odczytów'}. Ostatni odczyt: ${when}.`;
 }
 
-function tile(k, v, s, hero = false) {
-  return `<div class="tile${hero ? ' hero' : ''}"><div class="k">${k}</div><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
+function tile(k, v, s, cls = '') {
+  return `<div class="tile${cls ? ' ' + cls : ''}"><div class="k">${k}</div><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
 }
 function changeTile(title, c) {
-  if (!c) return tile(title, '—', 'za krótka historia');
-  return tile(title, arrow(c.abs) + (c.abs > 0 ? '+' : '') + fmtGrosze(c.abs), `${fmtPct(c.pct, 2)} od ${fmtDate(c.from)}`);
+  if (!c) return tile(title, '—', 'za krótka historia', 'flat');
+  const cls = c.abs > 0 ? 'up' : c.abs < 0 ? 'down' : 'flat';
+  return tile(title, arrow(c.abs) + (c.abs > 0 ? '+' : '') + fmtGrosze(c.abs), `${fmtPct(c.pct, 2)} od ${fmtDate(c.from)}`, cls);
 }
 
 function renderTiles() {
@@ -320,15 +338,15 @@ function renderTiles() {
     tile(
       `Sztabka ${METAL_GEN[p.metal]} ${esc(p.display)}`,
       fmtGrosze(l.p),
-      `${fmtNum(perGram(p, l.p))} zł za gram · ${l.s ? '● na stanie' : '○ brak na stanie'} · ${fmtDate(l.date)}`,
-      true,
+      `${fmtNum(perGram(p, l.p))} zł za gram · ${stockPill(l.s)} · ${fmtDate(l.date)}`,
+      p.metal === 'srebro' ? 'hero-tile silver' : 'hero-tile',
     ),
     changeTile('Od poprzedniego odczytu', change(p.id, 'prev')),
     changeTile('7 dni', change(p.id, 7)),
     changeTile('30 dni', change(p.id, 30)),
     changeTile(`Od początku`, change(p.id, 'start')),
-    tile('Najniższa / najwyższa', `${fmtGrosze(Math.min(...e))}`, `najwyższa ${fmtGrosze(Math.max(...e))}`),
-    tile('Narzut ponad kruszec', prem == null ? '—' : fmtPct(prem, 1, false), prem == null ? 'brak notowania' : 'cena sztabki vs wartość metalu'),
+    tile('Najniższa / najwyższa', `${fmtGrosze(Math.min(...e))}`, `najwyższa ${fmtGrosze(Math.max(...e))}`, 'accent'),
+    tile('Narzut ponad kruszec', prem == null ? '—' : fmtPct(prem, 1, false), prem == null ? 'brak notowania' : 'cena sztabki vs wartość metalu', 'accent'),
   ].join('');
 }
 
@@ -339,7 +357,7 @@ function renderChips() {
     const s = sel.find((x) => x.id === p.id);
     const l = latest(p.id);
     const dot = s ? `background:${slotColor(s.slot)};border-color:${slotColor(s.slot)}` : '';
-    return `<button type="button" class="chip${s ? ' on' : ''}${l && !l.s ? ' oos' : ''}" data-id="${p.id}" aria-pressed="${!!s}" title="${esc(p.name)} (SKU ${p.sku})${l && !l.s ? ', brak na stanie' : ''}"><span class="dot" style="${dot}"></span>${esc(p.display)}</button>`;
+    return `<button type="button" class="chip${s ? ' on' : ''}${l && !l.s ? ' oos' : ''}" data-id="${p.id}" aria-pressed="${!!s}" title="${esc(p.name)} (SKU ${p.sku})${l && !l.s ? ', brak na stanie' : ''}"><span class="dot" style="${dot}"></span>${esc(p.display)}${l && !l.s ? '<span class="oos-mark" aria-hidden="true"></span>' : ''}</button>`;
   }).join('');
 }
 
@@ -412,6 +430,7 @@ function renderLine() {
       itemStyle: { color, borderColor: c.surface, borderWidth: 2 },
       connectNulls: false,
       emphasis: { focus: 'series' },
+      areaStyle: single ? { color: fade(color, 0.32, 0.02) } : undefined,
       endLabel: sel.length >= 2 && sel.length <= 4 ? { show: true, formatter: '{a}', color: c.text2, fontSize: 12 } : { show: false },
       data: days.map((d) => {
         const v = m.get(d);
@@ -447,7 +466,7 @@ function renderLine() {
     splitLine: { lineStyle: { color: c.grid } },
   };
   if (days.length > 60) {
-    opt.dataZoom = [{ type: 'slider', height: 22, bottom: 8, borderColor: c.grid, fillerColor: 'rgba(128,128,128,0.15)', textStyle: { color: c.text2 }, labelFormatter: (v) => fmtDate(new Date(v).toISOString().slice(0, 10)) }];
+    opt.dataZoom = [{ type: 'slider', height: 22, bottom: 8, borderColor: c.grid, fillerColor: withAlpha(slotColor(0), 0.18), dataBackground: { lineStyle: { color: c.axis }, areaStyle: { color: c.grid } }, handleStyle: { color: slotColor(0), borderColor: slotColor(0) }, moveHandleStyle: { color: slotColor(0) }, textStyle: { color: c.text2 }, labelFormatter: (v) => fmtDate(new Date(v).toISOString().slice(0, 10)) }];
   }
   opt.series = series;
   charts.line.setOption(opt, true);
@@ -477,11 +496,11 @@ function renderTable() {
       <td>${esc(p.label)} <span class="sku">SKU ${esc(p.sku)}</span></td>
       <td class="num">${fmtGrosze(l.p)}</td>
       <td class="num">${fmtNum(perg)}</td>
-      <td class="num" title="${c1 ? `${fmtGrosze(c1.abs)} od ${fmtDate(c1.from)}` : 'za krótka historia'}">${ch}</td>
+      <td class="num${c1 && c1.abs > 0 ? ' up' : c1 && c1.abs < 0 ? ' down' : ''}" title="${c1 ? `${fmtGrosze(c1.abs)} od ${fmtDate(c1.from)}` : 'za krótka historia'}">${ch}</td>
       <td class="num">${prem == null ? '—' : fmtPct(prem, 1, false)}</td>
-      <td><span class="badge ${l.s ? '' : 'off'}">${l.s ? '● na stanie' : '○ brak'}</span></td>
+      <td>${stockPill(l.s, true)}</td>
       <td><span class="strip" aria-label="Dostępność w ostatnich 30 dniach">${strip}</span></td>
-      <td><a href="${esc(p.url)}" target="_blank" rel="noopener" class="small">sklep ↗</a></td>
+      <td><a href="${esc(p.url)}" target="_blank" rel="noopener" class="small shop-link">sklep ↗</a></td>
     </tr>`;
   }).join('');
 
@@ -495,7 +514,9 @@ function renderPerGram() {
   const el = document.getElementById('perg-chart');
   if (!window.echarts) { el.textContent = 'Nie udało się wczytać biblioteki wykresów.'; return; }
   const c = chartChrome();
-  const color = slotColor(0);
+  const color = state.metal === 'srebro'
+    ? new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: '#e9edf3' }, { offset: 1, color: '#8a94a5' }])
+    : new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: '#ffe48a' }, { offset: 0.5, color: '#e6b432' }, { offset: 1, color: '#a8740c' }]);
   const ps = productsOf(state.metal);
   const data = ps.map((p) => {
     const l = latest(p.id);
@@ -503,7 +524,7 @@ function renderPerGram() {
       name: p.short,
       value: Number(perGram(p, l.p).toFixed(2)),
       p, l,
-      itemStyle: { color, opacity: l.s ? 1 : 0.35, borderRadius: [4, 4, 0, 0] },
+      itemStyle: { color, opacity: l.s ? 1 : 0.3, borderRadius: [6, 6, 0, 0], borderColor: l.s ? 'transparent' : cssVar('--stock-off'), borderWidth: l.s ? 0 : 1.5, borderType: 'dashed' },
     };
   });
   const inStock = data.filter((d) => d.l.s);
@@ -511,9 +532,9 @@ function renderPerGram() {
   if (inStock.length >= 2) {
     const a = inStock[0];
     const b = inStock[inStock.length - 1];
-    note.textContent = `Najmniejsza dostępna sztabka (${a.p.display}) kosztuje ${fmtNum(a.value)} zł za gram, największa (${b.p.display}) ${fmtNum(b.value)} zł. Bladsze słupki to sztabki, których teraz nie ma na stanie.`;
+    note.textContent = `Najmniejsza dostępna sztabka (${a.p.display}) kosztuje ${fmtNum(a.value)} zł za gram, największa (${b.p.display}) ${fmtNum(b.value)} zł. Blade słupki z czerwoną ramką to sztabki, których teraz nie ma na stanie.`;
   } else {
-    note.textContent = 'Bladsze słupki to sztabki, których teraz nie ma na stanie.';
+    note.textContent = 'Blade słupki z czerwoną ramką to sztabki, których teraz nie ma na stanie.';
   }
   charts.perg.setOption({
     animationDuration: 300,
@@ -607,7 +628,10 @@ function renderAll() {
 
 // ------------------------------------------------------------ start
 
+let wired = false;
 function wire() {
+  if (wired) return;
+  wired = true;
   document.querySelectorAll('.metal-tabs button').forEach((b) => b.addEventListener('click', () => { state.metal = b.dataset.metal; renderAll(); }));
   document.querySelectorAll('#range-seg button').forEach((b) => b.addEventListener('click', () => { state.range = Number(b.dataset.range); renderAll(); }));
   document.querySelectorAll('#mode-seg button').forEach((b) => b.addEventListener('click', () => { state.mode = b.dataset.mode; renderAll(); }));
@@ -639,26 +663,86 @@ function wire() {
   window.addEventListener('resize', () => Object.values(charts).forEach((ch) => ch.resize()));
 }
 
+// Wczytuje pliki z danymi. bust=true dokleja znacznik czasu do adresu, żeby
+// ominąć pamięć podręczną przeglądarki i CDN GitHub Pages.
+async function loadData(bust) {
+  const q = bust ? `?t=${Date.now()}` : '';
+  const [prodText, priceText, spotText] = await Promise.all([
+    loadText('data/products.json' + q),
+    loadText('data/prices.csv' + q),
+    loadText('data/spot.csv' + q).catch(() => 'date\n'),
+  ]);
+  const real = build(JSON.parse(prodText), parseCsv(priceText), parseCsv(spotText));
+  return state.demo ? makeDemo(real) : real;
+}
+
+function fmtFetched(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+// Przycisk „Odśwież dane”: pobiera na nowo opublikowane pliki CSV/JSON.
+// Nie uruchamia odczytu ze sklepu, bo to wymagałoby tokenu GitHuba w przeglądarce.
+let refreshWired = false;
+function wireRefresh() {
+  if (refreshWired) return;
+  refreshWired = true;
+  const btn = document.getElementById('refresh-btn');
+  const status = document.getElementById('refresh-status');
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    btn.classList.add('busy');
+    status.className = 'refresh-status';
+    status.textContent = 'Sprawdzam najnowsze dane…';
+    const before = D ? D.lastFetched : '';
+    const hadCharts = Object.keys(charts).length > 0;
+    try {
+      const fresh = await loadData(true);
+      D = fresh;
+      for (const metal of ['zloto', 'srebro']) {
+        const ps = productsOf(metal);
+        if (!D.products[state.featured[metal]] || !D.series[state.featured[metal]]) state.featured[metal] = ps[0] ? ps[0].id : null;
+        state.selected[metal] = state.selected[metal].filter((s) => D.series[s.id]);
+        if (!state.selected[metal].length && state.featured[metal]) state.selected[metal] = [{ id: state.featured[metal], slot: 0 }];
+      }
+      if (D.first && !hadCharts) { initCharts(); wire(); }
+      if (D.first) renderAll(); else renderSubtitle();
+      const now = new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+      status.className = 'refresh-status ok';
+      status.textContent = D.lastFetched && D.lastFetched !== before
+        ? `Wczytano nowy odczyt z ${fmtFetched(D.lastFetched)}.`
+        : `Sprawdzono o ${now}. Masz najnowsze dane (odczyt z ${fmtFetched(D.lastFetched)}).`;
+    } catch (err) {
+      status.className = 'refresh-status err';
+      status.textContent = 'Nie udało się pobrać danych: ' + err.message;
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('busy');
+    }
+  });
+}
+
+function initCharts() {
+  if (!window.echarts) return;
+  charts.line = echarts.init(document.getElementById('line-chart'));
+  charts.perg = echarts.init(document.getElementById('perg-chart'));
+  charts.premium = echarts.init(document.getElementById('premium-chart'));
+}
+
 async function main() {
   let saved = 'auto';
   try { saved = localStorage.getItem('theme') || 'auto'; } catch (_) { /* brak dostępu */ }
   applyTheme(THEMES.includes(saved) ? saved : 'auto');
 
   try {
-    const [prodText, priceText, spotText] = await Promise.all([
-      loadText('data/products.json'),
-      loadText('data/prices.csv'),
-      loadText('data/spot.csv').catch(() => 'date\n'),
-    ]);
-    D = build(JSON.parse(prodText), parseCsv(priceText), parseCsv(spotText));
+    D = await loadData(false);
   } catch (err) {
     document.getElementById('subtitle').textContent = 'Nie udało się wczytać danych: ' + err.message;
+    wireRefresh();
     return;
   }
-  if (state.demo) {
-    D = makeDemo(D);
-    document.getElementById('demo-banner').hidden = false;
-  }
+  if (state.demo) document.getElementById('demo-banner').hidden = false;
+  wireRefresh();
   if (!D.first) { renderSubtitle(); return; }
 
   for (const metal of ['zloto', 'srebro']) {
@@ -667,11 +751,7 @@ async function main() {
     if (state.featured[metal]) state.selected[metal] = [{ id: state.featured[metal], slot: 0 }];
   }
 
-  if (window.echarts) {
-    charts.line = echarts.init(document.getElementById('line-chart'));
-    charts.perg = echarts.init(document.getElementById('perg-chart'));
-    charts.premium = echarts.init(document.getElementById('premium-chart'));
-  }
+  initCharts();
   wire();
   renderAll();
 }
