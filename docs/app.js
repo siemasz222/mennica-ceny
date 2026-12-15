@@ -232,6 +232,22 @@ function premium(p, date, grosze) {
   return grosze / 100 / metalValue - 1;
 }
 
+// Odkup wg kalkulatora ze stron odkupu Mennicy: notowanie USD/oz / 31,1035 × USD/PLN × (1 − potrącenie).
+// Od 1.10.2026 potrącenie wynosi 2,5% dla złota i 5% dla srebra.
+const BUYBACK = { zloto: 0.975, srebro: 0.95 };
+const MENNICA_G_PER_OZ = 31.1035;
+function buyback(p, date) {
+  const s = spotAtOrBefore(date);
+  if (!s || !s.usd) return null;
+  const usdOz = p.metal === 'zloto' ? s.gold : s.silver;
+  if (!usdOz) return null;
+  return { g: Math.round((usdOz / MENNICA_G_PER_OZ) * s.usd * BUYBACK[p.metal] * p.weight_g * 100), when: s.when };
+}
+function fmtQuoteTime(q) {
+  const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})/.exec(q || '');
+  return m ? `${fmtDate(m[1])}, ${m[2]}` : q;
+}
+
 // ------------------------------------------------------------ kolory i motyw
 
 function cssVar(name) {
@@ -334,13 +350,19 @@ function renderTiles() {
   const l = latest(p.id);
   const e = entries(p.id).map(([, v]) => v.p);
   const prem = premium(p, l.date, l.p);
+  const bb = buyback(p, l.date);
+  const hero = `<div class="tile hero-tile${p.metal === 'srebro' ? ' silver' : ''}">
+      <div class="k">Sztabka ${METAL_GEN[p.metal]} ${esc(p.display)}</div>
+      <div class="hero-split">
+        <div><div class="hk">Kupisz w sklepie za</div><div class="v">${fmtGrosze(l.p)}</div></div>
+        <div class="bb"><div class="hk">Mennica odkupi za</div><div class="v">${bb ? fmtGrosze(bb.g) : '—'}</div></div>
+      </div>
+      <div class="s">${fmtNum(perGram(p, l.p))} zł za gram · ${stockPill(l.s)} · ${fmtDate(l.date)}</div>
+    </div>`;
+  const gap = bb ? l.p - bb.g : null;
   el.innerHTML = [
-    tile(
-      `Sztabka ${METAL_GEN[p.metal]} ${esc(p.display)}`,
-      fmtGrosze(l.p),
-      `${fmtNum(perGram(p, l.p))} zł za gram · ${stockPill(l.s)} · ${fmtDate(l.date)}`,
-      p.metal === 'srebro' ? 'hero-tile silver' : 'hero-tile',
-    ),
+    hero,
+    bb ? tile('Kupno a odkup', `−${fmtGrosze(gap)}`, `tyle tracisz, kupując i od razu sprzedając (${fmtPct(-gap / l.p, 1)})<br>notowanie z ${esc(fmtQuoteTime(bb.when))}`, 'accent buyback-tile') : '',
     changeTile('Od poprzedniego odczytu', change(p.id, 'prev')),
     changeTile('7 dni', change(p.id, 7)),
     changeTile('30 dni', change(p.id, 30)),

@@ -338,6 +338,15 @@ button:focus-visible { outline: 2px solid var(--gold-3); outline-offset: 2px; }
 .tile .s { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
 .tile.hero-tile .k, .tile.hero-tile .s { color: inherit; opacity: 0.8; }
 .tile.hero-tile .v { font-size: 34px; letter-spacing: -0.01em; }
+.hero-split { display: flex; gap: 22px; align-items: flex-end; flex-wrap: wrap; margin: 4px 0 2px; }
+.hero-split .hk { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.7; }
+.hero-split .bb { padding-left: 22px; border-left: 1px solid rgba(60, 40, 0, 0.25); }
+.tile.hero-tile .hero-split .bb .v { font-size: 26px; }
+.tile.buyback-tile { grid-column: span 2; }
+@media (min-width: 900px) {
+  .tile.hero-tile { grid-column: span 3; }
+  .tile.buyback-tile { grid-column: span 1; }
+}
 .tile.up { border-left: 4px solid var(--up); }
 .tile.up .v { color: var(--up); }
 .tile.down { border-left: 4px solid var(--down); }
@@ -488,6 +497,8 @@ tbody tr.featured td:first-child { font-weight: 700; }
   .tiles { grid-template-columns: 1fr 1fr; }
   .tile .v { font-size: 18px; }
   .tile.hero-tile .v { font-size: 26px; }
+  .tile.hero-tile .hero-split .bb .v { font-size: 22px; }
+  .hero-split .bb { padding-left: 0; border-left: 0; }
   .metal-tabs button { padding: 8px 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
