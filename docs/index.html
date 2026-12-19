@@ -6,9 +6,9 @@
   <title>Ceny sztabek Mennicy</title>
   <meta name="description" content="Historia cen sztabek złota i srebra Mennicy Polskiej, odczytywanych raz dziennie ze sklepu inwestycje.mennica.com.pl.">
   <meta name="theme-color" content="#1b1407">
-  <link rel="stylesheet" href="style.css?v=20261219g">
+  <link rel="stylesheet" href="style.css?v=20261219h">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js" defer></script>
-  <script src="app.js?v=20261219g" defer></script>
+  <script src="app.js?v=20261219h" defer></script>
 </head>
 <body>
   <div id="demo-banner" class="banner" hidden>
@@ -61,14 +61,15 @@
         </div>
       </div>
       <div class="chips" id="chips" aria-label="Sztabki na wykresie"></div>
-      <p class="hint" id="chips-hint">Kliknij sztabkę, żeby dodać ją do wykresu (najwyżej 6). Różne gramatury łatwiej porównać w trybie „zł za gram” albo „Zmiana %”.</p>
+      <p class="hint" id="chips-hint">Kliknij sztabkę, żeby dodać ją do wykresu (najwyżej 6). Różne gramatury łatwiej porównać w trybie „zł za gram” albo „Zmiana %”.<span class="touch-only"> Dotknij wykresu, a ceny z tego dnia pojawią się nad nim.</span></p>
+      <div class="readout" id="line-readout" aria-live="polite"></div>
       <div class="chart" id="line-chart" role="img" aria-label="Wykres cen w czasie"></div>
     </section>
 
     <section class="card">
       <div class="card-head">
         <h2>Wszystkie sztabki</h2>
-        <span class="muted small">Kliknij wiersz, żeby pokazać sztabkę w kafelkach u góry.</span>
+        <span class="muted small">Kliknij wiersz, żeby pokazać sztabkę w kafelkach u góry.<span class="touch-only"> Tabelę można przesuwać palcem w bok.</span></span>
       </div>
       <div class="table-wrap">
         <table id="bars-table">
@@ -109,6 +110,7 @@
           <h2>Narzut ponad wartość kruszcu</h2>
         </div>
         <p class="muted small" id="premium-note"></p>
+        <div class="readout" id="premium-readout" aria-live="polite"></div>
         <div class="chart short" id="premium-chart" role="img" aria-label="Narzut ponad wartość kruszcu w czasie"></div>
       </section>
     </div>
