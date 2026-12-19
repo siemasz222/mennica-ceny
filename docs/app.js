@@ -456,7 +456,7 @@ function renderLine() {
       name: p.display,
       type: 'line',
       color,
-      lineStyle: { width: 2, color },
+      lineStyle: { width: 1.5, color },
       showSymbol: days.length <= 45,
       symbol: 'circle',
       symbolSize: 8,
@@ -476,18 +476,18 @@ function renderLine() {
   if (state.mode !== 'pct') {
     for (const { id, slot } of sel) {
       const p = D.products[id];
-      // Jedna sztabka: wyraźny zielony; kilka: kolor sztabki, żeby było wiadomo, czyj to odkup.
-      const color = single ? '#2e8b57' : slotColor(slot);
+      // Jedna sztabka: wyraźny niebieski; kilka: kolor sztabki, żeby było wiadomo, czyj to odkup.
+      const color = single ? '#2f6fb5' : slotColor(slot);
       series.push({
         name: `${p.display} · odkup`,
         type: 'line',
         color,
         z: 5,
-        lineStyle: { width: 3, color, type: [8, 5] },
+        lineStyle: { width: 1.5, color },
         symbol: 'circle',
-        symbolSize: 6,
+        symbolSize: 8,
         showSymbol: days.length <= 45,
-        itemStyle: { color },
+        itemStyle: { color, borderColor: c.surface, borderWidth: 2 },
         connectNulls: true,
         emphasis: { focus: 'series' },
         data: days.map((d) => {
