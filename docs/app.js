@@ -450,7 +450,7 @@ function renderLine() {
       symbol: 'circle',
       symbolSize: 8,
       itemStyle: { color, borderColor: c.surface, borderWidth: 2 },
-      connectNulls: false,
+      connectNulls: true, // dzień bez odczytu (np. 18.12) łączymy linią
       emphasis: { focus: 'series' },
       areaStyle: single ? { color: fade(color, 0.32, 0.02) } : undefined,
       endLabel: sel.length >= 2 && sel.length <= 4 ? { show: true, formatter: '{a}', color: c.text2, fontSize: 12 } : { show: false },
@@ -609,7 +609,7 @@ function renderPremium() {
       symbol: 'circle',
       symbolSize: 8,
       itemStyle: { color, borderColor: c.surface, borderWidth: 2 },
-      connectNulls: false,
+      connectNulls: true, // dzień bez odczytu (np. 18.12) łączymy linią
       data: days.map((d) => {
         const v = D.series[id].get(d);
         const pr = v ? premium(p, d, v.p) : null;
