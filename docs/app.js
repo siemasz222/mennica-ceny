@@ -245,6 +245,14 @@ function buyback(p, date) {
   if (!usdOz) return null;
   return { g: Math.round((usdOz / MENNICA_G_PER_OZ) * s.usd * BUYBACK[p.metal] * p.weight_g * 100), when: s.when };
 }
+// Odkup z notowania z dokładnie tego dnia (na wykresie), w groszach.
+function buybackOn(p, date) {
+  const s = D.spot.get(date);
+  if (!s || !s.usd) return null;
+  const usdOz = p.metal === 'zloto' ? s.gold : s.silver;
+  if (!usdOz) return null;
+  return Math.round((usdOz / MENNICA_G_PER_OZ) * s.usd * BUYBACK[p.metal] * p.weight_g * 100);
+}
 function fmtQuoteTime(q) {
   const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})/.exec(q || '');
   return m ? `${fmtDate(m[1])}, ${m[2]}` : q;
@@ -448,11 +456,11 @@ function renderLine() {
       name: p.display,
       type: 'line',
       color,
-      lineStyle: { width: 2, color },
+      lineStyle: { width: 1.5, color },
       showSymbol: days.length <= 45,
       symbol: 'circle',
-      symbolSize: 8,
-      itemStyle: { color, borderColor: c.surface, borderWidth: 2 },
+      symbolSize: 4,
+      itemStyle: { color, borderWidth: 0 },
       connectNulls: true,
       emphasis: { focus: 'series' },
       areaStyle: single ? { color: fade(color, 0.32, 0.02) } : undefined,
@@ -464,13 +472,46 @@ function renderLine() {
     };
   });
 
-  const opt = baseLine(c, { legend: !single, rightPad: sel.length >= 2 && sel.length <= 4 ? 110 : 24, bottom: days.length > 60 ? 48 : 8 });
+  // Cena odkupu (przerywana linia w kolorze sztabki), z notowania z tego samego dnia.
+  if (state.mode !== 'pct') {
+    for (const { id, slot } of sel) {
+      const p = D.products[id];
+      // Jedna sztabka: wyraźny niebieski; kilka: kolor sztabki, żeby było wiadomo, czyj to odkup.
+      const color = single ? '#2f6fb5' : slotColor(slot);
+      series.push({
+        name: `${p.display} · odkup`,
+        type: 'line',
+        color,
+        z: 5,
+        lineStyle: { width: 1.5, color },
+        symbol: 'circle',
+        symbolSize: 4,
+        showSymbol: days.length <= 45,
+        itemStyle: { color, borderWidth: 0 },
+        connectNulls: true,
+        emphasis: { focus: 'series' },
+        data: days.map((d) => {
+          const bb = buybackOn(p, d);
+          const val = bb == null ? null : state.mode === 'perg' ? perGram(p, bb) : bb / 100;
+          return { value: [d, val], bb };
+        }),
+      });
+    }
+  }
+
+  const opt = baseLine(c, { legend: !single || state.mode !== 'pct', rightPad: sel.length >= 2 && sel.length <= 4 ? 110 : 24, bottom: days.length > 60 ? 48 : 8 });
+  opt.tooltip.confine = true;
+  if (single && opt.legend.show) opt.legend.formatter = (n) => (n.endsWith(' · odkup') ? 'Odkup w Mennicy' : 'Cena w sklepie');
   opt.tooltip.formatter = (items) => {
     if (!items.length) return '';
     const d = items[0].value[0];
     const rows = items.map((it) => {
       const p = Object.values(D.products).find((x) => x.display === it.seriesName && x.metal === state.metal);
       const raw = it.data.raw;
+      if ('bb' in it.data) {
+        const txt = it.data.bb == null ? 'brak notowania' : fmtGrosze(it.data.bb);
+        return `<div style="display:flex;gap:8px;align-items:center"><span style="width:10px;border-top:2px dashed ${it.color};display:inline-block"></span><span>${esc(it.seriesName)}</span><b style="margin-left:auto;padding-left:12px">${txt}</b></div>`;
+      }
       return `<div style="display:flex;gap:8px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:${it.color};display:inline-block"></span><span>${esc(it.seriesName)}</span><b style="margin-left:auto;padding-left:12px">${raw ? tooltipVal(p, raw, it.data.base) : 'brak odczytu'}</b></div>`;
     });
     return `<div style="margin-bottom:4px">${fmtDate(d)}</div>${rows.join('')}`;
