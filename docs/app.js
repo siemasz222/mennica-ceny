@@ -460,7 +460,7 @@ function renderLine() {
       showSymbol: days.length <= 45,
       symbol: 'circle',
       symbolSize: 8,
-      itemStyle: { color, borderColor: c.surface, borderWidth: 2 },
+      itemStyle: { color, borderWidth: 0 },
       connectNulls: true,
       emphasis: { focus: 'series' },
       areaStyle: single ? { color: fade(color, 0.32, 0.02) } : undefined,
@@ -487,7 +487,7 @@ function renderLine() {
         symbol: 'circle',
         symbolSize: 8,
         showSymbol: days.length <= 45,
-        itemStyle: { color, borderColor: c.surface, borderWidth: 2 },
+        itemStyle: { color, borderWidth: 0 },
         connectNulls: true,
         emphasis: { focus: 'series' },
         data: days.map((d) => {
