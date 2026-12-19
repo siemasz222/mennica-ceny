@@ -476,13 +476,18 @@ function renderLine() {
   if (state.mode !== 'pct') {
     for (const { id, slot } of sel) {
       const p = D.products[id];
-      const color = slotColor(slot);
+      // Jedna sztabka: wyraźny zielony; kilka: kolor sztabki, żeby było wiadomo, czyj to odkup.
+      const color = single ? '#2e8b57' : slotColor(slot);
       series.push({
         name: `${p.display} · odkup`,
         type: 'line',
         color,
-        lineStyle: { width: 2, color, type: 'dashed' },
-        showSymbol: false,
+        z: 5,
+        lineStyle: { width: 3, color, type: [8, 5] },
+        symbol: 'circle',
+        symbolSize: 6,
+        showSymbol: days.length <= 45,
+        itemStyle: { color },
         connectNulls: true,
         emphasis: { focus: 'series' },
         data: days.map((d) => {
