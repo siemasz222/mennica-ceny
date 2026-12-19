@@ -19,6 +19,10 @@ const state = {
 
 let D = null; // dane po przetworzeniu
 const charts = {};
+// Telefon: zamiast dymka nad wykresem ceny z dotkniętego dnia pokazujemy w pasku nad wykresem,
+// żeby dymek nie zasłaniał linii.
+const NARROW = window.matchMedia('(max-width: 700px)');
+const readouts = { line: null, premium: null }; // funkcja (indeks dnia) -> wypełnia pasek
 
 // ------------------------------------------------------------ formatowanie
 
@@ -462,9 +466,10 @@ function renderLine() {
       symbolSize: 4,
       itemStyle: { color, borderWidth: 0 },
       connectNulls: true,
-      emphasis: { focus: 'series' },
+      // Na telefonie dotknięcie wykresu nie przygasza pozostałych linii.
+      emphasis: { focus: NARROW.matches ? 'none' : 'series' },
       areaStyle: single ? { color: fade(color, 0.32, 0.02) } : undefined,
-      endLabel: sel.length >= 2 && sel.length <= 4 ? { show: true, formatter: '{a}', color: c.text2, fontSize: 12 } : { show: false },
+      endLabel: !NARROW.matches && sel.length >= 2 && sel.length <= 4 ? { show: true, formatter: '{a}', color: c.text2, fontSize: 12 } : { show: false },
       data: days.map((d) => {
         const v = m.get(d);
         return { value: [d, v ? valueFor(p, v, base) : null], raw: v || null, base };
@@ -489,7 +494,7 @@ function renderLine() {
         showSymbol: days.length <= 45,
         itemStyle: { color, borderWidth: 0 },
         connectNulls: true,
-        emphasis: { focus: 'series' },
+        emphasis: { focus: NARROW.matches ? 'none' : 'series' },
         data: days.map((d) => {
           const bb = buybackOn(p, d);
           const val = bb == null ? null : state.mode === 'perg' ? perGram(p, bb) : bb / 100;
@@ -499,8 +504,15 @@ function renderLine() {
     }
   }
 
-  const opt = baseLine(c, { legend: !single || state.mode !== 'pct', rightPad: sel.length >= 2 && sel.length <= 4 ? 110 : 24, bottom: days.length > 60 ? 48 : 8 });
+  const narrow = NARROW.matches;
+  // Na telefonie przy kilku sztabkach legendę zastępują kolorowe kropki na przyciskach sztabek i pasek nad wykresem.
+  const legend = narrow ? single && state.mode !== 'pct' : !single || state.mode !== 'pct';
+  const endLabels = !narrow && sel.length >= 2 && sel.length <= 4;
+  const opt = baseLine(c, { legend, rightPad: endLabels ? 110 : narrow ? 12 : 24, bottom: days.length > 60 ? 48 : 8 });
   opt.tooltip.confine = true;
+  if (narrow) opt.tooltip.showContent = false;
+  readouts.line = (i) => fillLineReadout(days, sel, i);
+  readouts.line(days.length - 1);
   if (single && opt.legend.show) opt.legend.formatter = (n) => (n.endsWith(' · odkup') ? 'Odkup w Mennicy' : 'Cena w sklepie');
   opt.tooltip.formatter = (items) => {
     if (!items.length) return '';
@@ -536,6 +548,38 @@ function renderLine() {
   }
   opt.series = series;
   charts.line.setOption(opt, true);
+}
+
+// Pasek nad wykresem (telefon): data i ceny ze sklepu oraz odkupu dla każdej zaznaczonej sztabki.
+function fillLineReadout(days, sel, i) {
+  const el = document.getElementById('line-readout');
+  const d = days[i];
+  if (!el || !d) return;
+  const withBb = state.mode !== 'pct';
+  const short = (p, g) => (state.mode === 'perg' ? `${fmtNum(perGram(p, g))} zł/g` : fmtGrosze(g));
+  const rows = sel.map(({ id, slot }) => {
+    const p = D.products[id];
+    const m = D.series[id];
+    const v = m.get(d);
+    let shop = 'brak odczytu';
+    if (v && state.mode === 'pct') {
+      const first = days.map((x) => m.get(x)).find(Boolean);
+      shop = first ? fmtPct(v.p / first.p - 1, 2) : '—';
+    } else if (v) shop = short(p, v.p);
+    const bb = withBb ? buybackOn(p, d) : null;
+    const name = sel.length === 1 ? (withBb ? 'Sklep' : esc(p.display)) : esc(p.display);
+    const oos = v && !v.s ? ' <span class="ro-oos">brak na stanie</span>' : '';
+    if (sel.length === 1 && withBb) {
+      const color = slotColor(slot);
+      const gap = v && bb != null ? `<div class="ro-row ro-gap"><span>Różnica</span><b>−${fmtGrosze(v.p - bb)} (${fmtPct(-(v.p - bb) / v.p, 1)})</b></div>` : '';
+      return `<div class="ro-row"><span><i class="ro-dot" style="background:${color}"></i>Sklep${oos}</span><b>${shop}</b></div>
+        <div class="ro-row"><span><i class="ro-dash"></i>Odkup</span><b>${bb == null ? 'brak notowania' : short(p, bb)}</b></div>${gap}`;
+    }
+    return `<div class="ro-row${withBb ? ' ro-3' : ''}"><span><i class="ro-dot" style="background:${slotColor(slot)}"></i>${name}${oos}</span><b>${shop}</b>${withBb ? `<span class="ro-bb">${bb == null ? '—' : short(p, bb)}</span>` : ''}</div>`;
+  });
+  const head = sel.length > 1 && withBb ? '<div class="ro-row ro-3 ro-head"><span></span><span>sklep</span><span>odkup</span></div>' : '';
+  const lastTag = i === days.length - 1 ? '<span class="ro-tag">ostatni odczyt</span>' : '';
+  el.innerHTML = `<div class="ro-date">${fmtDate(d)} ${lastTag}</div>${head}${rows.join('')}`;
 }
 
 function renderTable() {
@@ -661,7 +705,20 @@ function renderPremium() {
       }),
     };
   });
-  const opt = baseLine(c, { legend: sel.length > 1 });
+  const opt = baseLine(c, { legend: sel.length > 1 && !NARROW.matches });
+  opt.tooltip.confine = true;
+  if (NARROW.matches) opt.tooltip.showContent = false;
+  readouts.premium = (i) => {
+    const el = document.getElementById('premium-readout');
+    const d = days[i];
+    if (!el || !d) return;
+    const rows = series.map((s) => {
+      const v = s.data[i][1];
+      return `<div class="ro-row"><span><i class="ro-dot" style="background:${s.color}"></i>${esc(s.name)}</span><b>${v == null ? '—' : fmtNum(v, 1) + '%'}</b></div>`;
+    });
+    el.innerHTML = `<div class="ro-date">${fmtDate(d)} ${i === days.length - 1 ? '<span class="ro-tag">ostatni odczyt</span>' : ''}</div>${rows.join('')}`;
+  };
+  readouts.premium(days.length - 1);
   opt.tooltip.formatter = (items) => {
     if (!items.length) return '';
     const rows = items.map((it) => `<div style="display:flex;gap:8px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:${it.color};display:inline-block"></span><span>${esc(it.seriesName)}</span><b style="margin-left:auto;padding-left:12px">${it.value[1] == null ? '—' : fmtNum(it.value[1], 1) + '%'}</b></div>`);
@@ -712,7 +769,8 @@ function wire() {
     state.featured[state.metal] = tr.dataset.id;
     renderTiles();
     renderTable();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    // Przewiń do kafelków (a nie na samą górę strony, nad nagłówek).
+    document.querySelector('.metal-tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   document.querySelectorAll('#bars-table th[data-sort]').forEach((th) => th.addEventListener('click', () => {
     const key = th.dataset.sort;
@@ -727,6 +785,7 @@ function wire() {
   });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (currentTheme() === 'auto') renderAll(); });
   window.addEventListener('resize', () => Object.values(charts).forEach((ch) => ch.resize()));
+  NARROW.addEventListener('change', () => renderAll());
 }
 
 // Wczytuje pliki z danymi. bust=true dokleja znacznik czasu do adresu, żeby
@@ -793,6 +852,12 @@ function initCharts() {
   charts.line = echarts.init(document.getElementById('line-chart'));
   charts.perg = echarts.init(document.getElementById('perg-chart'));
   charts.premium = echarts.init(document.getElementById('premium-chart'));
+  for (const key of ['line', 'premium']) {
+    charts[key].on('updateAxisPointer', (e) => {
+      const ax = (e.axesInfo || []).find((a) => a.axisDim === 'x');
+      if (ax && readouts[key] && Number.isInteger(ax.value)) readouts[key](ax.value);
+    });
+  }
 }
 
 async function main() {
