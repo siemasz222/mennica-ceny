@@ -224,7 +224,9 @@ function spotAtOrBefore(date) {
   return best ? best[1] : null;
 }
 function premium(p, date, grosze) {
-  const s = spotAtOrBefore(date);
+  // Notowanie z tego samego dnia: przy ręcznym wpisie bez notowania (19.12.2026)
+  // starsze notowanie dałoby fałszywy narzut.
+  const s = D.spot.get(date);
   if (!s || !s.usd) return null;
   const usdOz = p.metal === 'zloto' ? s.gold : s.silver;
   if (!usdOz) return null;
@@ -384,9 +386,10 @@ function renderChips() {
 }
 
 function rangeDays() {
-  if (!state.range) return D.days;
+  // Tylko dni z odczytem: dzień bez odczytu (np. 18.12.2026) nie zajmuje miejsca na osi.
+  if (!state.range) return D.readDates;
   const from = addDays(D.last, -(state.range - 1));
-  return D.days.filter((d) => d >= from);
+  return D.readDates.filter((d) => d >= from);
 }
 
 function valueFor(p, v, base) {
@@ -450,7 +453,7 @@ function renderLine() {
       symbol: 'circle',
       symbolSize: 8,
       itemStyle: { color, borderColor: c.surface, borderWidth: 2 },
-      connectNulls: true, // dzień bez odczytu (np. 18.12) łączymy linią
+      connectNulls: true,
       emphasis: { focus: 'series' },
       areaStyle: single ? { color: fade(color, 0.32, 0.02) } : undefined,
       endLabel: sel.length >= 2 && sel.length <= 4 ? { show: true, formatter: '{a}', color: c.text2, fontSize: 12 } : { show: false },
@@ -473,12 +476,12 @@ function renderLine() {
     return `<div style="margin-bottom:4px">${fmtDate(d)}</div>${rows.join('')}`;
   };
   opt.xAxis = {
-    type: 'time',
-    min: days[0],
-    max: days[days.length - 1],
+    type: 'category',
+    data: days,
+    boundaryGap: false,
     axisLine: { lineStyle: { color: c.axis } },
     axisTick: { show: false },
-    axisLabel: { color: c.text2, hideOverlap: true, formatter: (v) => { const t = new Date(v); return `${t.getDate()}.${String(t.getMonth() + 1).padStart(2, '0')}`; } },
+    axisLabel: { color: c.text2, hideOverlap: true, formatter: (v) => `${Number(v.slice(8, 10))}.${v.slice(5, 7)}` },
     splitLine: { show: false },
   };
   opt.yAxis = {
@@ -488,7 +491,7 @@ function renderLine() {
     splitLine: { lineStyle: { color: c.grid } },
   };
   if (days.length > 60) {
-    opt.dataZoom = [{ type: 'slider', height: 22, bottom: 8, borderColor: c.grid, fillerColor: withAlpha(slotColor(0), 0.18), dataBackground: { lineStyle: { color: c.axis }, areaStyle: { color: c.grid } }, handleStyle: { color: slotColor(0), borderColor: slotColor(0) }, moveHandleStyle: { color: slotColor(0) }, textStyle: { color: c.text2 }, labelFormatter: (v) => fmtDate(new Date(v).toISOString().slice(0, 10)) }];
+    opt.dataZoom = [{ type: 'slider', height: 22, bottom: 8, borderColor: c.grid, fillerColor: withAlpha(slotColor(0), 0.18), dataBackground: { lineStyle: { color: c.axis }, areaStyle: { color: c.grid } }, handleStyle: { color: slotColor(0), borderColor: slotColor(0) }, moveHandleStyle: { color: slotColor(0) }, textStyle: { color: c.text2 }, labelFormatter: (v, str) => fmtDate(str) }];
   }
   opt.series = series;
   charts.line.setOption(opt, true);
@@ -609,7 +612,7 @@ function renderPremium() {
       symbol: 'circle',
       symbolSize: 8,
       itemStyle: { color, borderColor: c.surface, borderWidth: 2 },
-      connectNulls: true, // dzień bez odczytu (np. 18.12) łączymy linią
+      connectNulls: true,
       data: days.map((d) => {
         const v = D.series[id].get(d);
         const pr = v ? premium(p, d, v.p) : null;
@@ -624,9 +627,9 @@ function renderPremium() {
     return `<div style="margin-bottom:4px">${fmtDate(items[0].value[0])}</div>${rows.join('')}`;
   };
   opt.xAxis = {
-    type: 'time', min: days[0], max: days[days.length - 1],
+    type: 'category', data: days, boundaryGap: false,
     axisLine: { lineStyle: { color: c.axis } }, axisTick: { show: false },
-    axisLabel: { color: c.text2, hideOverlap: true, formatter: (v) => { const t = new Date(v); return `${t.getDate()}.${String(t.getMonth() + 1).padStart(2, '0')}`; } },
+    axisLabel: { color: c.text2, hideOverlap: true, formatter: (v) => `${Number(v.slice(8, 10))}.${v.slice(5, 7)}` },
   };
   opt.yAxis = { type: 'value', scale: true, axisLabel: { color: c.text2, formatter: (v) => fmtNum(v, 0) + '%' }, splitLine: { lineStyle: { color: c.grid } } };
   opt.series = series;
