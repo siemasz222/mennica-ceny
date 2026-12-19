@@ -347,6 +347,13 @@ button:focus-visible { outline: 2px solid var(--gold-3); outline-offset: 2px; }
   .tile.hero-tile { grid-column: span 3; }
   .tile.buyback-tile { grid-column: span 1; }
 }
+.tile.minmax { grid-column: span 2; }
+.mm-split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; }
+.mm-split .mm-col + .mm-col { padding-left: 12px; border-left: 1px solid var(--grid); }
+.mm-k { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); }
+.mm-v { font-size: 19px; font-weight: 750; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mm-d { font-size: 12px; color: var(--text-secondary); }
+@media (min-width: 900px) { .tile.minmax { grid-column: span 1; } .mm-v { font-size: 17px; } }
 .tile.up { border-left: 4px solid var(--up); }
 .tile.up .v { color: var(--up); }
 .tile.down { border-left: 4px solid var(--down); }

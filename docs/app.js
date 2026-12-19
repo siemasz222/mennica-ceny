@@ -357,6 +357,18 @@ function changeTile(title, c) {
   return tile(title, arrow(c.abs) + (c.abs > 0 ? '+' : '') + fmtGrosze(c.abs), `${fmtPct(c.pct, 2)} od ${fmtDate(c.from)}`, cls);
 }
 
+// Kafelek z najniższą i najwyższą ceną: obie wartości z podpisem i datą (wcześniej podpis miała tylko najwyższa).
+function minMaxTile(id) {
+  const e = entries(id);
+  let lo = e[0], hi = e[0];
+  for (const x of e) {
+    if (x[1].p < lo[1].p) lo = x;
+    if (x[1].p >= hi[1].p) hi = x;
+  }
+  const col = (label, x) => `<div class="mm-col"><div class="mm-k">${label}</div><div class="mm-v">${fmtGrosze(x[1].p)}</div><div class="mm-d">${fmtDate(x[0])}</div></div>`;
+  return `<div class="tile accent minmax"><div class="k">Najniższa i najwyższa cena</div><div class="mm-split">${col('najniższa', lo)}${col('najwyższa', hi)}</div></div>`;
+}
+
 function renderTiles() {
   const el = document.getElementById('tiles');
   const p = D.products[state.featured[state.metal]] || productsOf(state.metal)[0];
@@ -381,7 +393,7 @@ function renderTiles() {
     changeTile('7 dni', change(p.id, 7)),
     changeTile('30 dni', change(p.id, 30)),
     changeTile(`Od początku`, change(p.id, 'start')),
-    tile('Najniższa / najwyższa', `${fmtGrosze(Math.min(...e))}`, `najwyższa ${fmtGrosze(Math.max(...e))}`, 'accent'),
+    minMaxTile(p.id),
     tile('Narzut ponad kruszec', prem == null ? '—' : fmtPct(prem, 1, false), prem == null ? 'brak notowania' : 'cena sztabki vs wartość metalu', 'accent'),
   ].join('');
 }
