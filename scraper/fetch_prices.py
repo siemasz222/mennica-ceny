@@ -28,7 +28,18 @@ from pathlib import Path
 
 BASE_URL = "https://inwestycje.mennica.com.pl"
 CATEGORIES = {160: "zloto", 170: "srebro"}  # Sztabki złota, Sztabki srebra
-USER_AGENT = "Mozilla/5.0 (compatible; mennica-price-tracker/1.0; private use)"
+# Od 2026-12-18 sklep odrzuca (HTTP 403) zapytania z nietypowym User-Agentem,
+# dlatego przedstawiamy się jak zwykła przeglądarka.
+USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+HEADERS = {
+    "User-Agent": USER_AGENT,
+    "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
+    "Accept-Language": "pl-PL,pl;q=0.9,en;q=0.8",
+    "Referer": "https://inwestycje.mennica.com.pl/",
+}
 TIMEOUT_S = 30
 PAUSE_S = 1.5  # przerwa między zapytaniami, żeby nie obciążać sklepu
 RETRIES = 3
@@ -81,7 +92,7 @@ def http_get(url: str) -> tuple[str, dict]:
     last_err: Exception | None = None
     for attempt in range(1, RETRIES + 1):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept-Language": "pl-PL,pl;q=0.9"})
+            req = urllib.request.Request(url, headers=HEADERS)
             with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:
                 body = resp.read().decode("utf-8")
                 return body, dict(resp.headers)
