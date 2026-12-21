@@ -7,7 +7,8 @@
 #
 #   $t='TOKEN'; irm https://raw.githubusercontent.com/siemasz222/mennica-ceny/main/scripts/setup-runner-windows.ps1 | iex
 #
-# TOKEN jest jednorazowy i ważny godzinę.
+# TOKEN: github.com/siemasz222/mennica-ceny > Settings > Actions > Runners >
+# New self-hosted runner > Windows; ciąg po --token w sekcji Configure (ważny godzinę).
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -59,12 +60,6 @@ $zip = Join-Path $env:TEMP "actions-runner-$ver.zip"
 Invoke-WebRequest -UseBasicParsing -OutFile $zip `
   -Uri "https://github.com/actions/runner/releases/download/v$ver/actions-runner-win-x64-$ver.zip"
 
-if (Test-Path "$RunnerDir\.runner") {
-  Write-Host 'Runner był już zainstalowany, usuwam starą instalację.'
-  Push-Location $RunnerDir
-  & .\config.cmd remove --token $t
-  Pop-Location
-}
 New-Item -ItemType Directory -Force -Path $RunnerDir | Out-Null
 Expand-Archive -Path $zip -DestinationPath $RunnerDir -Force
 Remove-Item $zip
