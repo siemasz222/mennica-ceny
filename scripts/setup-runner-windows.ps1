@@ -39,21 +39,31 @@ try {
 
 Write-Host '== Python i Git'
 Refresh-Path
-$winget = Get-Command winget -ErrorAction SilentlyContinue
 # Nie uruchamiamy "python" na próbę: w Windows często jest to atrapa ze Sklepu
 # (WindowsApps), która pisze błąd i przerywa skrypt.
 function Has-RealPython {
   $c = Get-Command python -ErrorAction SilentlyContinue
   return [bool]($c -and $c.Source -notlike '*\WindowsApps\*')
 }
+function Run-Installer($url, $file, $installArgs) {
+  $path = Join-Path $env:TEMP $file
+  Write-Host "Pobieram $url"
+  Invoke-WebRequest -UseBasicParsing -OutFile $path -Uri $url
+  Write-Host "Instaluję $file (może potrwać 1-2 minuty)..."
+  $p = Start-Process -FilePath $path -ArgumentList $installArgs -Wait -PassThru
+  Remove-Item $path -ErrorAction SilentlyContinue
+  if ($p.ExitCode -ne 0) { Fail "Instalator $file zakończył się kodem $($p.ExitCode)." }
+}
+# Instalatory pobierane wprost od producentów (winget bywa zepsuty).
 if (-not (Has-RealPython)) {
-  if (-not $winget) { Fail 'Zainstaluj Pythona 3 z python.org (zaznacz "Add to PATH" i "for all users") i uruchom skrypt ponownie.' }
-  winget install -e --id Python.Python.3.12 --scope machine --silent --accept-package-agreements --accept-source-agreements `
-    --override '/quiet InstallAllUsers=1 PrependPath=1 Include_test=0'
+  Run-Installer 'https://www.python.org/ftp/python/3.12.8/python-3.12.8-amd64.exe' 'python-3.12.8-amd64.exe' `
+    '/quiet InstallAllUsers=1 PrependPath=1 Include_test=0 Include_launcher=1'
 }
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
-  if (-not $winget) { Fail 'Zainstaluj Git z git-scm.com i uruchom skrypt ponownie.' }
-  winget install -e --id Git.Git --scope machine --silent --accept-package-agreements --accept-source-agreements
+  $gitRel = Invoke-RestMethod -UseBasicParsing 'https://api.github.com/repos/git-for-windows/git/releases/latest'
+  $asset = $gitRel.assets | Where-Object { $_.name -match '^Git-[\d.]+-64-bit\.exe$' } | Select-Object -First 1
+  if (-not $asset) { Fail 'Nie znalazłem instalatora Gita. Zainstaluj Git z git-scm.com i uruchom komendę ponownie.' }
+  Run-Installer $asset.browser_download_url $asset.name '/VERYSILENT /NORESTART /NOCANCEL /SP- /SUPPRESSMSGBOXES'
 }
 Refresh-Path
 if (-not (Has-RealPython)) { Fail 'Python nie jest dostępny po instalacji. Zamknij PowerShell, otwórz go ponownie jako administrator i wklej komendę jeszcze raz.' }
