@@ -40,7 +40,13 @@ try {
 Write-Host '== Python i Git'
 Refresh-Path
 $winget = Get-Command winget -ErrorAction SilentlyContinue
-if (-not (Get-Command python -ErrorAction SilentlyContinue) -or ((& python --version 2>&1) -notmatch 'Python 3')) {
+# Nie uruchamiamy "python" na próbę: w Windows często jest to atrapa ze Sklepu
+# (WindowsApps), która pisze błąd i przerywa skrypt.
+function Has-RealPython {
+  $c = Get-Command python -ErrorAction SilentlyContinue
+  return [bool]($c -and $c.Source -notlike '*\WindowsApps\*')
+}
+if (-not (Has-RealPython)) {
   if (-not $winget) { Fail 'Zainstaluj Pythona 3 z python.org (zaznacz "Add to PATH" i "for all users") i uruchom skrypt ponownie.' }
   winget install -e --id Python.Python.3.12 --scope machine --silent --accept-package-agreements --accept-source-agreements `
     --override '/quiet InstallAllUsers=1 PrependPath=1 Include_test=0'
@@ -50,8 +56,10 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
   winget install -e --id Git.Git --scope machine --silent --accept-package-agreements --accept-source-agreements
 }
 Refresh-Path
-& python --version
-& git --version
+if (-not (Has-RealPython)) { Fail 'Python nie jest dostępny po instalacji. Zamknij PowerShell, otwórz go ponownie jako administrator i wklej komendę jeszcze raz.' }
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Fail 'Git nie jest dostępny po instalacji. Zamknij PowerShell, otwórz go ponownie jako administrator i wklej komendę jeszcze raz.' }
+Write-Host ("Python: " + (Get-Command python).Source)
+Write-Host ("Git:    " + (Get-Command git).Source)
 
 Write-Host '== Runner GitHub Actions'
 $rel = Invoke-RestMethod -UseBasicParsing 'https://api.github.com/repos/actions/runner/releases/latest'
