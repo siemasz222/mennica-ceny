@@ -726,14 +726,14 @@ function renderPremium() {
     if (!el || !d) return;
     const rows = series.map((s) => {
       const v = s.data[i][1];
-      return `<div class="ro-row"><span><i class="ro-dot" style="background:${s.color}"></i>${esc(s.name)}</span><b>${v == null ? '—' : fmtNum(v, 2) + '%'}</b></div>`;
+      return `<div class="ro-row"><span><i class="ro-dot" style="background:${s.color}"></i>${esc(s.name)}</span><b>${v == null ? '—' : fmtNum(v, 1) + '%'}</b></div>`;
     });
     el.innerHTML = `<div class="ro-date">${fmtDate(d)} ${i === days.length - 1 ? '<span class="ro-tag">ostatni odczyt</span>' : ''}</div>${rows.join('')}`;
   };
   readouts.premium(days.length - 1);
   opt.tooltip.formatter = (items) => {
     if (!items.length) return '';
-    const rows = items.map((it) => `<div style="display:flex;gap:8px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:${it.color};display:inline-block"></span><span>${esc(it.seriesName)}</span><b style="margin-left:auto;padding-left:12px">${it.value[1] == null ? '—' : fmtNum(it.value[1], 2) + '%'}</b></div>`);
+    const rows = items.map((it) => `<div style="display:flex;gap:8px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:${it.color};display:inline-block"></span><span>${esc(it.seriesName)}</span><b style="margin-left:auto;padding-left:12px">${it.value[1] == null ? '—' : fmtNum(it.value[1], 1) + '%'}</b></div>`);
     return `<div style="margin-bottom:4px">${fmtDate(items[0].value[0])}</div>${rows.join('')}`;
   };
   opt.xAxis = {
