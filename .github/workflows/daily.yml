@@ -35,9 +35,11 @@ jobs:
     # w kolejce do 24 godzin i rusza po włączeniu komputera.
     runs-on: [self-hosted, pl]
     timeout-minutes: 15
+    # PowerShell odpada: domyślna polityka wykonywania skryptów w Windows blokuje
+    # pliki kroków. Kroki idą przez cmd albo Pythona.
     defaults:
       run:
-        shell: powershell
+        shell: cmd
     steps:
       - uses: actions/checkout@v5
 
@@ -60,29 +62,28 @@ jobs:
 
       - name: Testy parsera
         if: steps.gate.outputs.run == 'true'
-        run: |
-          python -m unittest discover -s scraper/tests
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        run: python -m unittest discover -s scraper/tests
 
       - name: Odczyt cen
         if: steps.gate.outputs.run == 'true'
         env:
           PYTHONIOENCODING: utf-8
-        run: |
-          python scraper/fetch_prices.py ${{ inputs.force && '--force' || '' }}
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        run: python scraper/fetch_prices.py ${{ inputs.force && '--force' || '' }}
 
       - name: Zapis do repozytorium
         if: steps.gate.outputs.run == 'true'
+        shell: python
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/data
-          git diff --cached --quiet
-          if ($LASTEXITCODE -eq 0) { Write-Output "Brak nowych danych."; exit 0 }
-          git commit -m "Ceny z ${{ steps.gate.outputs.today }}"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git pull --rebase
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git push
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          import subprocess, sys
+          def git(*args, check=True):
+              print("git", *args, flush=True)
+              return subprocess.run(["git", *args], check=check).returncode
+          git("config", "user.name", "github-actions[bot]")
+          git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
+          git("add", "docs/data")
+          if git("diff", "--cached", "--quiet", check=False) == 0:
+              print("Brak nowych danych.")
+              sys.exit(0)
+          git("commit", "-m", "Ceny z ${{ steps.gate.outputs.today }}")
+          git("pull", "--rebase")
+          git("push")
