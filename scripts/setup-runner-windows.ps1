@@ -87,7 +87,17 @@ Push-Location $RunnerDir
   --name $env:COMPUTERNAME --labels pl --runasservice
 $code = $LASTEXITCODE
 Pop-Location
-if ($code -ne 0) { Fail "Konfiguracja runnera nie powiodła się (kod $code). Token mógł wygasnąć." }
+
+# Usługa domyślnie działa jako USŁUGA SIECIOWA i na polskim Windows potrafi nie
+# wystartować. Przestawiamy ją na konto systemowe (LocalSystem) i uruchamiamy.
+$svc = Get-Service -Name "actions.runner.*" -ErrorAction SilentlyContinue |
+  Where-Object { $_.Name -like "*mennica-ceny.$env:COMPUTERNAME" } | Select-Object -First 1
+if (-not $svc) { Fail "Konfiguracja runnera nie powiodła się (kod $code). Token mógł wygasnąć." }
+& sc.exe config $svc.Name obj= LocalSystem | Out-Null
+Start-Service -Name $svc.Name
+Start-Sleep -Seconds 5
+$svc.Refresh()
+if ($svc.Status -ne 'Running') { Fail "Usługa $($svc.Name) nie działa (stan: $($svc.Status))." }
 
 Write-Host ''
 Write-Host "Gotowe. Runner '$env:COMPUTERNAME' działa jako usługa Windows i startuje sam z systemem." -ForegroundColor Green
