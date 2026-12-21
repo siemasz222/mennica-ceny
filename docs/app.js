@@ -741,7 +741,13 @@ function renderPremium() {
     axisLine: { lineStyle: { color: c.axis } }, axisTick: { show: false },
     axisLabel: { color: c.text2, hideOverlap: true, formatter: (v) => `${Number(v.slice(8, 10))}.${v.slice(5, 7)}` },
   };
-  opt.yAxis = { type: 'value', scale: true, axisLabel: { color: c.text2, formatter: (v) => fmtNum(v, 0) + '%' }, splitLine: { lineStyle: { color: c.grid } } };
+  // Tyle miejsc po przecinku, ile wymaga krok osi: przy wąskim zakresie (np. 9,47–9,51%)
+  // zaokrąglenie do całości dawało ten sam podpis na każdej linii.
+  const vals = series.flatMap((s) => s.data.map((p) => p[1])).filter((v) => v != null);
+  const step = vals.length ? (Math.max(...vals) - Math.min(...vals)) / 5 : 0;
+  const yDec = step >= 1 ? 0 : step >= 0.2 ? 1 : 2;
+  const yFmt = (v) => fmtNum(v, Math.abs(v - Number(v.toFixed(yDec))) < 1e-9 ? yDec : 2) + '%';
+  opt.yAxis = { type: 'value', scale: true, axisLabel: { color: c.text2, formatter: yFmt }, splitLine: { lineStyle: { color: c.grid } } };
   opt.series = series;
   charts.premium.setOption(opt, true);
 }
