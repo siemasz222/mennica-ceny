@@ -30,8 +30,16 @@ if (-not $admin) { Fail 'Otwórz PowerShell jako administrator i spróbuj jeszcz
 
 Write-Host '== Czy sklep Mennicy wpuszcza ten komputer?'
 try {
-  $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 30 -UserAgent 'Mozilla/5.0' `
-    -Uri 'https://inwestycje.mennica.com.pl/wp-json/wc/store/v1/products?category=160&per_page=1'
+  # To samo zapytanie i te same nagłówki co scraper/fetch_prices.py, żeby test
+  # mówił, czy prawdziwy odczyt zadziała na tym komputerze.
+  $ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+  $hdr = @{
+    'Accept'          = 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8'
+    'Accept-Language' = 'pl-PL,pl;q=0.9,en;q=0.8'
+    'Referer'         = 'https://inwestycje.mennica.com.pl/'
+  }
+  $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 30 -UserAgent $ua -Headers $hdr `
+    -Uri 'https://inwestycje.mennica.com.pl/wp-json/wc/store/v1/products?category=160&per_page=100&page=1'
   Write-Host "Odpowiedź sklepu: HTTP $($r.StatusCode)"
 } catch {
   Fail "Sklep nie wpuszcza tego komputera ($($_.Exception.Message)). Nic nie zainstalowano."
