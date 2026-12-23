@@ -3,7 +3,7 @@
 const GRAMS_PER_OZ = 31.1034768;
 const MAX_SERIES = 6;
 const SLOT_VARS = ['--series-1', '--series-2', '--series-3', '--series-4', '--series-5', '--series-6'];
-const DEFAULT_FEATURED = { zloto: '3972', srebro: '95311' }; // 1 oz złota, 1000 g srebra
+const DEFAULT_FEATURED = { zloto: 'zloto-31.1035', srebro: 'srebro-1000' }; // 1 oz złota, 1000 g srebra
 const METAL_GEN = { zloto: 'złota', srebro: 'srebra' };
 
 const params = new URLSearchParams(location.search);
@@ -93,35 +93,58 @@ function parseCsv(text) {
   });
 }
 
-function build(productsObj, priceRows, spotRows) {
+const HOUSE = 'Mennica Polska';
+function isCast(bar) {
+  return /odlewan/i.test(`${bar.name} ${bar.label} ${bar.url}`);
+}
+// Która z dwóch ofert tego samego dnia jest lepsza: najpierw dostępna, potem tańsza,
+// a przy równej cenie Mennica Polska (żeby producent na wykresie nie skakał bez powodu).
+function compareOffers(a, b) {
+  return b.s - a.s || a.p - b.p || (b.bar.producer === HOUSE) - (a.bar.producer === HOUSE) || a.bar.sku.localeCompare(b.bar.sku);
+}
+// Jedna pozycja na gramaturę. Każdego dnia ma cenę najtańszej sztabki (dowolny producent,
+// bez odlewanych); `offers` to wszystkie oferty z tego dnia, od najlepszej.
+function cheapestByWeight(bars, priceRows) {
   const products = {};
-  for (const p of Object.values(productsObj)) {
-    products[String(p.id)] = { ...p, id: String(p.id) };
+  const series = {};
+  for (const r of priceRows) {
+    const bar = bars[r.product_id];
+    if (!bar || isCast(bar)) continue;
+    const id = `${bar.metal}-${bar.weight_g}`;
+    if (!products[id]) {
+      const ounce = Math.abs(bar.weight_g - GRAMS_PER_OZ) < 0.01;
+      const label = ounce ? '1 oz' : /[\d.,]+\s*(?:g|oz)\b/i.exec(bar.label)[0];
+      products[id] = { id, metal: bar.metal, weight_g: bar.weight_g, label, display: label };
+      series[id] = new Map();
+    }
+    const day = series[id].get(r.date) || { offers: [] };
+    day.offers.push({
+      p: Number(r.price_grosze),
+      s: r.in_stock === '1',
+      www: r.price_check === 'www', // cena z www.mennica.com.pl, bez hitów cenowych sklepu i innych producentów
+      at: r.fetched_at_utc,
+      bar,
+    });
+    series[id].set(r.date, day);
   }
-  // nazwa wyświetlana: przy dwóch sztabkach o tej samej nazwie dopisujemy SKU
-  const byLabel = {};
-  for (const p of Object.values(products)) {
-    const k = p.metal + '|' + p.label;
-    (byLabel[k] = byLabel[k] || []).push(p);
-  }
-  for (const group of Object.values(byLabel)) {
-    for (const p of group) {
-      p.display = group.length > 1 ? `${p.label} · ${p.sku}` : p.label;
-      p.short = p.label.replace(' (odlewana)', ' odl.') + (group.length > 1 ? ` · ${p.sku}` : '');
+  for (const m of Object.values(series)) {
+    for (const day of m.values()) {
+      day.offers.sort(compareOffers);
+      Object.assign(day, day.offers[0]);
     }
   }
+  return { products, series };
+}
 
-  const series = {};
+function build(productsObj, priceRows, spotRows) {
+  const bars = {}; // pojedyncze sztabki ze sklepu
+  for (const p of Object.values(productsObj)) {
+    bars[String(p.id)] = { ...p, id: String(p.id), producer: p.producer || HOUSE };
+  }
+  const { products, series } = cheapestByWeight(bars, priceRows);
   let lastFetched = '';
   let lastSource = '';
   for (const r of priceRows) {
-    if (!products[r.product_id]) continue;
-    (series[r.product_id] = series[r.product_id] || new Map()).set(r.date, {
-      p: Number(r.price_grosze),
-      s: r.in_stock === '1',
-      www: r.price_check === 'www', // cena z www.mennica.com.pl, bez hitów cenowych sklepu
-      at: r.fetched_at_utc,
-    });
     if (r.fetched_at_utc > lastFetched) {
       lastFetched = r.fetched_at_utc;
       lastSource = r.price_check === 'www' ? 'www.mennica.com.pl' : 'sklep Mennicy';
@@ -139,7 +162,14 @@ function build(productsObj, priceRows, spotRows) {
   }
   const first = allDates[0];
   const last = allDates[allDates.length - 1];
+  // Pierwszy dzień, w którym zapisano też sztabki innych producentów.
+  const othersSince = priceRows.reduce((min, r) => {
+    const b = bars[r.product_id];
+    return b && b.producer !== HOUSE && (!min || r.date < min) ? r.date : min;
+  }, '');
   return {
+    bars,
+    othersSince,
     products,
     series,
     spot,
@@ -169,9 +199,11 @@ function makeDemo(real) {
   const priceRows = [];
   const spotRows = [];
   const lastSpot = real.spot.get(real.last) || { gold: 3786.82, silver: 46.23, usd: 4.10925 };
+  const lastOffers = {};
+  for (const m of Object.values(real.series)) for (const day of m.values()) for (const o of day.offers) lastOffers[o.bar.id] = o;
   dates.forEach((d, i) => {
-    for (const p of Object.values(real.products)) {
-      const lp = real.series[p.id] && real.series[p.id].get(real.last);
+    for (const p of Object.values(real.bars)) {
+      const lp = lastOffers[p.id];
       if (!lp) continue;
       const price = Math.round((lp.p * fac[p.metal][i]) / 500) * 500;
       const inStock = rnd() > 0.03 ? lp.s : !lp.s;
@@ -185,9 +217,7 @@ function makeDemo(real) {
       quote_time: d + ' 23:57:30',
     });
   });
-  const productsObj = {};
-  for (const p of Object.values(real.products)) productsObj[p.id] = p;
-  return build(productsObj, priceRows, spotRows);
+  return build(real.bars, priceRows, spotRows);
 }
 
 // ------------------------------------------------------------ obliczenia
@@ -195,7 +225,7 @@ function makeDemo(real) {
 function productsOf(metal) {
   return Object.values(D.products)
     .filter((p) => p.metal === metal && D.series[p.id])
-    .sort((a, b) => a.weight_g - b.weight_g || a.label.localeCompare(b.label) || a.sku.localeCompare(b.sku));
+    .sort((a, b) => a.weight_g - b.weight_g);
 }
 function entries(id) {
   const m = D.series[id];
@@ -224,7 +254,8 @@ function change(id, days) {
   }
   if (!base) return null;
   const abs = now[1].p - base[1].p;
-  return { abs, pct: abs / base[1].p, from: base[0] };
+  const wasProducer = base[1].bar.producer !== now[1].bar.producer ? base[1].bar.producer : '';
+  return { abs, pct: abs / base[1].p, from: base[0], wasProducer };
 }
 function perGram(p, grosze) {
   return grosze / 100 / p.weight_g;
@@ -344,12 +375,12 @@ function fmtTime(utc) {
   return new Date(utc).toLocaleTimeString('pl-PL', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' });
 }
 const NO_HITS_TITLE = 'Cena ze strony www.mennica.com.pl, która nie pokazuje hitów cenowych. W sklepie może być taniej.';
-function noHits(p, v) {
-  return v.www ? `<a class="sku" href="${esc(p.www_url)}" target="_blank" rel="noopener" title="${NO_HITS_TITLE}">bez hitów, z godz. ${fmtTime(v.at)} ↗</a>` : '';
+function noHits(v) {
+  return v.www ? `<a class="sku" href="${esc(v.bar.www_url)}" target="_blank" rel="noopener" title="${NO_HITS_TITLE}">bez hitów, z godz. ${fmtTime(v.at)} ↗</a>` : '';
 }
 
 function renderSourceLinks() {
-  document.getElementById('www-links').innerHTML = productsOf('zloto').filter((p) => p.www_url)
+  document.getElementById('www-links').innerHTML = Object.values(D.bars).filter((b) => b.www_url && !isCast(b)).sort((a, b) => a.weight_g - b.weight_g)
     .map((p) => `<a href="${esc(p.www_url)}" target="_blank" rel="noopener">${esc(p.label)}</a>`).join(', ');
 }
 
@@ -374,7 +405,7 @@ function tile(k, v, s, cls = '') {
 function changeTile(title, c) {
   if (!c) return tile(title, '—', 'za krótka historia', 'flat');
   const cls = c.abs > 0 ? 'up' : c.abs < 0 ? 'down' : 'flat';
-  return tile(title, arrow(c.abs) + (c.abs > 0 ? '+' : '') + fmtGrosze(c.abs), `${fmtPct(c.pct, 2)} od ${fmtDate(c.from)}`, cls);
+  return tile(title, arrow(c.abs) + (c.abs > 0 ? '+' : '') + fmtGrosze(c.abs), `${fmtPct(c.pct, 2)} od ${fmtDate(c.from)}${c.wasProducer ? `<br>wtedy: ${esc(c.wasProducer)}` : ''}`, cls);
 }
 
 // Kafelek z najniższą i najwyższą ceną: obie wartości z podpisem i datą (wcześniej podpis miała tylko najwyższa).
@@ -397,13 +428,15 @@ function renderTiles() {
   const e = entries(p.id).map(([, v]) => v.p);
   const prem = premium(p, l.date, l.p);
   const bb = buyback(p, l.date);
+  const others = l.offers.slice(1).filter((o) => o.s);
+  const othersTxt = others.length ? `<br>Inne dostępne: ${others.map((o) => `${esc(o.bar.producer)} ${fmtGrosze(o.p)}`).join(', ')}` : '';
   const hero = `<div class="tile hero-tile${p.metal === 'srebro' ? ' silver' : ''}">
       <div class="k">Sztabka ${METAL_GEN[p.metal]} ${esc(p.display)}</div>
       <div class="hero-split">
         <div><div class="hk">${l.www ? 'Cena bez hitów cenowych' : 'Kupisz w sklepie za'}</div><div class="v">${fmtGrosze(l.p)}</div></div>
         <div class="bb"><div class="hk">Mennica odkupi za</div><div class="v">${bb ? fmtGrosze(bb.g) : '—'}</div></div>
       </div>
-      <div class="s">${fmtNum(perGram(p, l.p))} zł za gram · ${stockPill(l.s)} · ${fmtDate(l.date)}${l.www ? `, godz. ${fmtTime(l.at)}<br>Źródło: <a href="${esc(p.www_url)}" target="_blank" rel="noopener">www.mennica.com.pl ↗</a>. W sklepie może być taniej, jeśli sztabka jest hitem cenowym.` : ''}</div>
+      <div class="s">${fmtNum(perGram(p, l.p))} zł za gram · ${stockPill(l.s)} · ${fmtDate(l.date)}${l.www ? `, godz. ${fmtTime(l.at)}` : ''}<br>Producent: <b>${esc(l.bar.producer)}</b>${othersTxt}${l.www ? `<br>Źródło: <a href="${esc(l.bar.www_url)}" target="_blank" rel="noopener">www.mennica.com.pl ↗</a>. W sklepie może być taniej, jeśli sztabka jest hitem cenowym albo ma ją inny producent.` : ''}</div>
     </div>`;
   const gap = bb ? l.p - bb.g : null;
   el.innerHTML = [
@@ -425,7 +458,7 @@ function renderChips() {
     const s = sel.find((x) => x.id === p.id);
     const l = latest(p.id);
     const dot = s ? `background:${slotColor(s.slot)};border-color:${slotColor(s.slot)}` : '';
-    return `<button type="button" class="chip${s ? ' on' : ''}${l && !l.s ? ' oos' : ''}" data-id="${p.id}" aria-pressed="${!!s}" title="${esc(p.name)} (SKU ${p.sku})${l && !l.s ? ', brak na stanie' : ''}"><span class="dot" style="${dot}"></span>${esc(p.display)}${l && !l.s ? '<span class="oos-mark" aria-hidden="true"></span>' : ''}</button>`;
+    return `<button type="button" class="chip${s ? ' on' : ''}${l && !l.s ? ' oos' : ''}" data-id="${p.id}" aria-pressed="${!!s}" title="${l.www ? 'Cena bez hitów' : 'Najtańsza'}: ${esc(l.bar.producer)} (SKU ${esc(l.bar.sku)})${l && !l.s ? ', brak na stanie' : ''}"><span class="dot" style="${dot}"></span>${esc(p.display)}${l && !l.s ? '<span class="oos-mark" aria-hidden="true"></span>' : ''}</button>`;
   }).join('');
 }
 
@@ -450,6 +483,7 @@ function tooltipVal(p, v, base) {
   if (state.mode === 'pln') parts.push(fmtGrosze(v.p));
   if (state.mode === 'perg') parts.push(`${fmtNum(perGram(p, v.p))} zł/g`, fmtGrosze(v.p));
   if (state.mode === 'pct') parts.push(base ? fmtPct(v.p / base - 1, 2) : '—', fmtGrosze(v.p));
+  parts.push(esc(v.bar.producer));
   if (v.www) parts.push('bez hitów');
   if (!v.s) parts.push('brak na stanie');
   return parts.join(' · ');
@@ -605,7 +639,7 @@ function fillLineReadout(days, sel, i) {
     if (sel.length === 1 && withBb) {
       const color = slotColor(slot);
       const gap = v && bb != null ? `<div class="ro-row ro-gap"><span>Różnica</span><b>−${fmtGrosze(v.p - bb)} (${fmtPct(-(v.p - bb) / v.p, 1)})</b></div>` : '';
-      return `<div class="ro-row"><span><i class="ro-dot" style="background:${color}"></i>${v && v.www ? 'Mennica (bez hitów)' : 'Sklep'}${oos}</span><b>${shop}</b></div>
+      return `<div class="ro-row"><span><i class="ro-dot" style="background:${color}"></i>${v && v.www ? 'Mennica (bez hitów)' : `Sklep${v ? ` (${esc(v.bar.producer)})` : ''}`}${oos}</span><b>${shop}</b></div>
         <div class="ro-row"><span><i class="ro-dash"></i>Odkup</span><b>${bb == null ? 'brak notowania' : short(p, bb)}</b></div>${gap}`;
     }
     return `<div class="ro-row${withBb ? ' ro-3' : ''}"><span><i class="ro-dot" style="background:${slotColor(slot)}"></i>${name}${oos}</span><b>${shop}</b>${withBb ? `<span class="ro-bb">${bb == null ? '—' : short(p, bb)}</span>` : ''}</div>`;
@@ -636,14 +670,14 @@ function renderTable() {
     }).join('');
     const ch = c1 ? `${arrow(c1.abs)}${fmtPct(c1.pct, 2)}` : '—';
     return `<tr data-id="${p.id}" class="${state.featured[state.metal] === p.id ? 'featured' : ''}">
-      <td>${esc(p.label)} <span class="sku">SKU ${esc(p.sku)}</span></td>
-      <td class="num">${fmtGrosze(l.p)}${l.www ? `<br>${noHits(p, l)}` : ''}${l.date === D.last ? '' : `<br><span class="sku">z ${fmtDate(l.date)}</span>`}</td>
+      <td>${esc(p.label)} <span class="sku">${esc(l.bar.producer)} · SKU ${esc(l.bar.sku)}</span></td>
+      <td class="num">${fmtGrosze(l.p)}${l.www ? `<br>${noHits(l)}` : ''}${l.date === D.last ? '' : `<br><span class="sku">z ${fmtDate(l.date)}</span>`}</td>
       <td class="num">${fmtNum(perg)}</td>
       <td class="num${c1 && c1.abs > 0 ? ' up' : c1 && c1.abs < 0 ? ' down' : ''}" title="${c1 ? `${fmtGrosze(c1.abs)} od ${fmtDate(c1.from)}` : 'za krótka historia'}">${ch}</td>
       <td class="num">${prem == null ? '—' : fmtPct(prem, 1, false)}</td>
       <td>${stockPill(l.s, true)}</td>
       <td><span class="strip" aria-label="Dostępność w ostatnich 30 dniach">${strip}</span></td>
-      <td><a href="${esc(p.url)}" target="_blank" rel="noopener" class="small shop-link">sklep ↗</a></td>
+      <td><a href="${esc(l.bar.url)}" target="_blank" rel="noopener" class="small shop-link">sklep ↗</a></td>
     </tr>`;
   }).join('');
 
@@ -664,7 +698,7 @@ function renderPerGram() {
   const data = ps.map((p) => {
     const l = latest(p.id);
     return {
-      name: p.short,
+      name: p.display,
       value: Number(perGram(p, l.p).toFixed(2)),
       p, l,
       itemStyle: { color, opacity: l.s ? 1 : 0.3, borderRadius: [6, 6, 0, 0], borderColor: l.s ? 'transparent' : cssVar('--stock-off'), borderWidth: l.s ? 0 : 1.5, borderType: 'dashed' },
@@ -688,7 +722,7 @@ function renderPerGram() {
       backgroundColor: c.surface,
       borderColor: c.grid,
       textStyle: { color: c.text, fontSize: 13 },
-      formatter: (it) => `${esc(it.data.p.display)}<br><b>${fmtNum(it.value)} zł za gram</b><br>${fmtGrosze(it.data.l.p)} · ${it.data.l.s ? 'na stanie' : 'brak na stanie'}`,
+      formatter: (it) => `${esc(it.data.p.display)} · ${esc(it.data.l.bar.producer)}<br><b>${fmtNum(it.value)} zł za gram</b><br>${fmtGrosze(it.data.l.p)} · ${it.data.l.s ? 'na stanie' : 'brak na stanie'}`,
     },
     xAxis: {
       type: 'category',
@@ -773,11 +807,22 @@ function renderPremium() {
   charts.premium.setOption(opt, true);
 }
 
+function renderScopeNote() {
+  // Ceny z www nie obejmują hitów ani innych producentów, więc nie nazywamy ich najtańszymi.
+  const www = productsOf(state.metal).some((p) => latest(p.id).www);
+  document.getElementById('table-title').textContent = www ? 'Sztabki według gramatury' : 'Najtańsza sztabka w każdej gramaturze';
+  document.getElementById('scope-note').textContent = 'Z odczytu sklepu pokazujemy dla każdej gramatury najtańszą dostępną sztabkę, bez względu na producenta. Sztabek odlewanych nie bierzemy pod uwagę. ' +
+    (www ? 'Ceny „bez hitów” to zwykłe ceny Mennicy Polskiej z www.mennica.com.pl, w sklepie może być taniej. ' : '') +
+    (D.othersSince ? `Innych producentów niż Mennica Polska zapisujemy od ${fmtDate(D.othersSince)}, wcześniejsze ceny dotyczą tylko jej sztabek.`
+      : 'Na razie w danych są tylko sztabki Mennicy Polskiej, inni producenci dojdą z najbliższym odczytem ze sklepu.');
+}
+
 function renderAll() {
   document.querySelectorAll('.metal-tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.metal === state.metal)));
   document.querySelectorAll('#range-seg button').forEach((b) => b.classList.toggle('on', Number(b.dataset.range) === state.range));
   document.querySelectorAll('#mode-seg button').forEach((b) => b.classList.toggle('on', b.dataset.mode === state.mode));
   renderSubtitle();
+  renderScopeNote();
   renderSourceLinks();
   renderTiles();
   renderChips();

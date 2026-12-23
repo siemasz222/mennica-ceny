@@ -34,13 +34,24 @@ class SelectBarsTest(unittest.TestCase):
         self.silver = fp.select_bars(load_json("api_cat170.json"), "srebro")
 
     def test_counts(self):
-        self.assertEqual(len(self.gold), 17)
-        self.assertEqual(len(self.silver), 6)
+        self.assertEqual(len(self.gold), 34)
+        self.assertEqual(len(self.silver), 12)
+        self.assertEqual(sum(b.producer == "Mennica Polska" for b in self.gold), 17)
+        self.assertEqual(sum(b.producer == "Mennica Polska" for b in self.silver), 6)
 
-    def test_excludes_sets_and_other_producers(self):
-        names = [b.name for b in self.gold + self.silver]
-        self.assertFalse(any("Zestaw" in n for n in names))
-        self.assertFalse(any(p in n for n in names for p in ("Heraeus", "Umicore", "KGHM")))
+    def test_excludes_sets_and_keeps_all_producers(self):
+        bars = self.gold + self.silver
+        self.assertFalse(any("Zestaw" in b.name for b in bars))
+        self.assertEqual({b.producer for b in bars}, {"Mennica Polska", "Heraeus", "Argor Heraeus", "Umicore", "KGHM"})
+
+    def test_ounce_in_grams_has_same_weight_as_oz(self):
+        ounces = [b for b in self.gold if b.weight_g == 31.1035]
+        self.assertEqual({b.product_id for b in ounces}, {3972, 70221, 132129, 7510})
+
+    def test_skips_multipacks_and_names_without_weight(self):
+        base = load_json("api_cat160.json")[0]
+        names = ["Sztabka Złota – Valcambi – 10 x 1 g", "Sztabka Złota – Heraeus – Kinebar"]
+        self.assertEqual(fp.select_bars([dict(base, name=n) for n in names], "zloto"), [])
 
     def test_one_oz(self):
         bar = next(b for b in self.gold if b.product_id == 3972)
@@ -52,7 +63,7 @@ class SelectBarsTest(unittest.TestCase):
         self.assertEqual(bar.url, "https://inwestycje.mennica.com.pl/sztabka-zlota-mennica-polska-1-oz/")
 
     def test_same_name_different_sku(self):
-        bars = [b for b in self.silver if b.label == "250 g"]
+        bars = [b for b in self.silver if b.label == "250 g" and b.producer == "Mennica Polska"]
         self.assertEqual({(b.sku, b.api_price_grosze, b.in_stock) for b in bars},
                          {("8119509", 256000, True), ("5509065", 198000, False)})
 
@@ -130,13 +141,13 @@ class SaveTest(unittest.TestCase):
         fp.save(self.bars, self.final, self.spot, "2026-12-06", "t1", force=False)
         fp.save(self.bars, self.final, self.spot, "2026-12-06", "t2", force=True)
         rows = self.rows()
-        self.assertEqual(len(rows), 23)
+        self.assertEqual(len(rows), 46)
         self.assertEqual({r["fetched_at_utc"] for r in rows}, {"t2"})
 
     def test_next_day_appends_and_keeps_first_seen(self):
         fp.save(self.bars, self.final, self.spot, "2026-12-06", "t1", force=False)
         fp.save(self.bars, self.final, self.spot, "2026-12-07", "t2", force=False)
-        self.assertEqual(len(self.rows()), 46)
+        self.assertEqual(len(self.rows()), 92)
         products = json.loads(fp.PRODUCTS_JSON.read_text(encoding="utf-8"))
         self.assertEqual(products["3972"]["first_seen"], "2026-12-06")
         self.assertEqual(products["3972"]["last_seen"], "2026-12-07")
@@ -148,7 +159,7 @@ class SaveTest(unittest.TestCase):
         few = self.bars[:3]
         with self.assertRaises(fp.FetchError):
             fp.save(few, self.final, self.spot, "2026-12-07", "t2", force=False)
-        self.assertEqual(len(self.rows()), 23)
+        self.assertEqual(len(self.rows()), 46)
 
     def test_zero_price_is_rejected(self):
         bad = dict(self.final)
