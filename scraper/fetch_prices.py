@@ -352,7 +352,7 @@ def main(argv: list[str] | None = None) -> int:
     today = warsaw_now(now_utc).date().isoformat()
     fetched_at = now_utc.isoformat().replace("+00:00", "Z")
 
-    if not args.force and not args.dry_run and any(r["date"] == today for r in read_csv(PRICES_CSV)):
+    if not args.force and not args.dry_run and any(r["date"] == today and r["price_check"] != "www" for r in read_csv(PRICES_CSV)):
         print(f"Odczyt z {today} już jest. Nic nie robię (użyj --force, żeby nadpisać).")
         return 0
 

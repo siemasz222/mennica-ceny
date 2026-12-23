@@ -113,13 +113,17 @@ function build(productsObj, priceRows, spotRows) {
 
   const series = {};
   let lastFetched = '';
+  let lastSource = '';
   for (const r of priceRows) {
     if (!products[r.product_id]) continue;
     (series[r.product_id] = series[r.product_id] || new Map()).set(r.date, {
       p: Number(r.price_grosze),
       s: r.in_stock === '1',
     });
-    if (r.fetched_at_utc > lastFetched) lastFetched = r.fetched_at_utc;
+    if (r.fetched_at_utc > lastFetched) {
+      lastFetched = r.fetched_at_utc;
+      lastSource = r.price_check === 'www' ? 'www.mennica.com.pl' : 'sklep Mennicy';
+    }
   }
   const allDates = [...new Set(priceRows.map((r) => r.date))].sort();
   const spot = new Map();
@@ -142,6 +146,7 @@ function build(productsObj, priceRows, spotRows) {
     first,
     last,
     lastFetched,
+    lastSource,
   };
 }
 
@@ -345,7 +350,7 @@ function renderSubtitle() {
     const t = new Date(D.lastFetched);
     when = t.toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   }
-  el.textContent = `Odczyt raz dziennie ze sklepu Mennicy. Historia od ${fmtDate(D.first)}: ${n} ${n === 1 ? 'odczyt' : n < 5 ? 'odczyty' : 'odczytów'}. Ostatni odczyt: ${when}.`;
+  el.textContent = `Ceny Mennicy, jedna na dzień. Historia od ${fmtDate(D.first)}: ${n} ${n === 1 ? 'odczyt' : n < 5 ? 'odczyty' : 'odczytów'}. Ostatni odczyt: ${when}${D.lastSource ? ` (${D.lastSource})` : ''}.`;
 }
 
 function tile(k, v, s, cls = '') {
@@ -616,7 +621,7 @@ function renderTable() {
     const ch = c1 ? `${arrow(c1.abs)}${fmtPct(c1.pct, 2)}` : '—';
     return `<tr data-id="${p.id}" class="${state.featured[state.metal] === p.id ? 'featured' : ''}">
       <td>${esc(p.label)} <span class="sku">SKU ${esc(p.sku)}</span></td>
-      <td class="num">${fmtGrosze(l.p)}</td>
+      <td class="num">${fmtGrosze(l.p)}${l.date === D.last ? '' : `<br><span class="sku">z ${fmtDate(l.date)}</span>`}</td>
       <td class="num">${fmtNum(perg)}</td>
       <td class="num${c1 && c1.abs > 0 ? ' up' : c1 && c1.abs < 0 ? ' down' : ''}" title="${c1 ? `${fmtGrosze(c1.abs)} od ${fmtDate(c1.from)}` : 'za krótka historia'}">${ch}</td>
       <td class="num">${prem == null ? '—' : fmtPct(prem, 1, false)}</td>

@@ -1,0 +1,43 @@
+name: Odczyt cen z www.mennica.com.pl
+
+on:
+  schedule:
+    # Cztery razy dziennie, po 10 stron na przebieg. Godziny w UTC, minuta celowo nierówna.
+    - cron: "17 7,10,13,16 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "scraper/**"
+      - ".github/workflows/www.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fetch-www-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Testy parsera
+        run: python3 -m unittest discover -s scraper/tests
+      - name: Odczyt próbny (pull request, bez zapisu)
+        if: github.event_name == 'pull_request'
+        run: python3 scraper/fetch_www.py --dry-run
+      - name: Odczyt cen
+        if: github.event_name != 'pull_request'
+        run: python3 scraper/fetch_www.py
+      - name: Zapis do repozytorium
+        if: github.event_name != 'pull_request'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data
+          if git diff --cached --quiet; then echo "Brak nowych danych."; exit 0; fi
+          git commit -m "Ceny z www.mennica.com.pl, $(TZ=Europe/Warsaw date '+%Y-%m-%d %H:%M')"
+          git pull --rebase
+          git push
