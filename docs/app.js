@@ -348,6 +348,11 @@ function noHits(p, v) {
   return v.www ? `<a class="sku" href="${esc(p.www_url)}" target="_blank" rel="noopener" title="${NO_HITS_TITLE}">bez hitów, z godz. ${fmtTime(v.at)} ↗</a>` : '';
 }
 
+function renderSourceLinks() {
+  document.getElementById('www-links').innerHTML = productsOf('zloto').filter((p) => p.www_url)
+    .map((p) => `<a href="${esc(p.www_url)}" target="_blank" rel="noopener">${esc(p.label)}</a>`).join(', ');
+}
+
 function renderSubtitle() {
   const el = document.getElementById('subtitle');
   if (!D.first) {
@@ -773,6 +778,7 @@ function renderAll() {
   document.querySelectorAll('#range-seg button').forEach((b) => b.classList.toggle('on', Number(b.dataset.range) === state.range));
   document.querySelectorAll('#mode-seg button').forEach((b) => b.classList.toggle('on', b.dataset.mode === state.mode));
   renderSubtitle();
+  renderSourceLinks();
   renderTiles();
   renderChips();
   renderTable();
