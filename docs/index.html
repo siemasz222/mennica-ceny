@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ceny sztabek Mennicy</title>
-  <meta name="description" content="Historia cen sztabek złota i srebra Mennicy Polskiej, odczytywanych raz dziennie ze sklepu inwestycje.mennica.com.pl.">
+  <title>Ceny sztabek w sklepie Mennicy</title>
+  <meta name="description" content="Najtańsze sztabki złota i srebra w każdej gramaturze: historia cen odczytywanych raz dziennie ze sklepu inwestycje.mennica.com.pl.">
   <meta name="theme-color" content="#1b1407">
   <link rel="stylesheet" href="style.css?v=20261219i">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js" defer></script>
-  <script src="app.js?v=20261221d" defer></script>
+  <script src="app.js?v=20261223a" defer></script>
 </head>
 <body>
   <div id="demo-banner" class="banner" hidden>
@@ -20,7 +20,7 @@
     <div class="page-head">
       <div class="titles">
         <div class="eyebrow">Notowania dzienne</div>
-        <h1>Ceny sztabek Mennicy Polskiej</h1>
+        <h1>Ceny sztabek w sklepie Mennicy</h1>
         <p class="sub" id="subtitle">Wczytuję dane…</p>
       </div>
       <div class="head-actions">
@@ -40,6 +40,7 @@
       <button type="button" role="tab" data-metal="srebro" aria-selected="false"><span class="coin" aria-hidden="true"></span>Srebro</button>
     </div>
 
+    <p class="muted small" id="scope-note"></p>
     <section class="tiles" id="tiles" aria-live="polite"></section>
 
     <section class="card">
@@ -68,7 +69,7 @@
 
     <section class="card">
       <div class="card-head">
-        <h2>Wszystkie sztabki</h2>
+        <h2>Najtańsza sztabka w każdej gramaturze</h2>
         <span class="muted small">Kliknij wiersz, żeby pokazać sztabkę w kafelkach u góry.<span class="touch-only"> Tabelę można przesuwać palcem w bok.</span></span>
       </div>
       <div class="table-wrap">

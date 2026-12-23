@@ -1,4 +1,4 @@
-"""Pobiera ceny sztabek Mennicy Polskiej ze sklepu inwestycje.mennica.com.pl.
+"""Pobiera ceny sztabek złota i srebra (wszystkich producentów) ze sklepu inwestycje.mennica.com.pl.
 
 Uruchamiany raz dziennie. Dopisuje wiersze do docs/data/prices.csv i docs/data/spot.csv
 oraz aktualizuje docs/data/products.json. Używa tylko biblioteki standardowej.
@@ -54,8 +54,9 @@ PRODUCTS_JSON = DATA_DIR / "products.json"
 PRICES_HEADER = ["date", "fetched_at_utc", "product_id", "sku", "price_grosze", "in_stock", "price_check"]
 SPOT_HEADER = ["date", "fetched_at_utc", "gold_usd_oz", "silver_usd_oz", "usd_pln", "quote_time"]
 
-# „Sztabka Złota – Mennica Polska – 1 oz”, „Sztabka Srebra – Mennica Polska – 1000 g nienumerowana”
-BAR_NAME_RE = re.compile(r"^Sztabka (Złota|Srebra)\s+[–—-]\s+Mennica Polska\s+[–—-]\s+(.+)$")
+# „Sztabka Złota – Mennica Polska – 1 oz”, „Sztabka Złota – Argor Heraeus – 31,1 g”
+BAR_NAME_RE = re.compile(r"^Sztabka (Złota|Srebra)\s+[–—-]\s+(.+?)\s+[–—-]\s+(.+)$")
+MULTIPACK_RE = re.compile(r"\d\s*[x×]\s*\d", re.IGNORECASE)  # np. „10 x 1 g”: to nie jest sztabka 1 g
 WEIGHT_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(g|oz)\b", re.IGNORECASE)
 AMOUNT_RE = re.compile(r"(\d{1,3}(?:[   ]\d{3})*,\d{2})")
 PRODUCT_PRICE_BLOCK_RE = re.compile(
@@ -111,6 +112,7 @@ class Bar:
     product_id: int
     sku: str
     metal: str  # "zloto" | "srebro"
+    producer: str  # np. "Mennica Polska", "Argor Heraeus"
     name: str
     label: str  # np. "1 oz", "250 g (odlewana)"
     weight_g: float
@@ -124,6 +126,8 @@ def parse_weight_g(label: str) -> float:
     if not m:
         raise ValueError(f"Nie rozpoznano masy w: {label!r}")
     value = float(m.group(1).replace(",", "."))
+    if m.group(2).lower() == "g" and value == 31.1:  # uncja zapisana w gramach
+        return round(GRAMS_PER_OZ, 4)
     return round(value * GRAMS_PER_OZ, 4) if m.group(2).lower() == "oz" else value
 
 
@@ -140,17 +144,20 @@ def select_bars(api_products: list[dict], metal: str) -> list[Bar]:
         m = BAR_NAME_RE.match(name)
         if not m:
             continue
+        label = re.sub(r"(\d)(g|oz)\b", r"\1 \2", m.group(3).strip())  # "1000g" -> "1000 g"
+        if not WEIGHT_RE.search(label) or MULTIPACK_RE.search(label):
+            continue
         prices = p["prices"]
         minor = int(prices.get("currency_minor_unit", 2))
         if prices.get("currency_code", "PLN") != "PLN":
             raise FetchError(f"Nieoczekiwana waluta dla {p['id']}: {prices.get('currency_code')}")
         grosze = int(prices["price"]) * 10 ** (2 - minor) if minor <= 2 else int(prices["price"]) // 10 ** (minor - 2)
-        label = re.sub(r"(\d)(g|oz)\b", r"\1 \2", m.group(2).strip())  # "1000g" -> "1000 g"
         bars.append(
             Bar(
                 product_id=int(p["id"]),
                 sku=str(p.get("sku") or ""),
                 metal=metal,
+                producer=m.group(2).strip(),
                 name=name,
                 label=label,
                 weight_g=parse_weight_g(label),
@@ -214,7 +221,7 @@ def collect(log=print) -> tuple[list[Bar], dict[int, tuple[int, str]], dict]:
         bars.extend(select_bars(fetch_category(cat_id), metal))
         time.sleep(PAUSE_S)
     if not bars:
-        raise FetchError("Nie znaleziono żadnej sztabki Mennicy Polskiej. Sklep zmienił format?")
+        raise FetchError("Nie znaleziono żadnej sztabki. Sklep zmienił format?")
 
     final: dict[int, tuple[int, str]] = {}
     for bar in bars:
@@ -330,6 +337,7 @@ def save(bars, final, spot, today: str, fetched_at: str, force: bool) -> None:
                 "id": bar.product_id,
                 "sku": bar.sku,
                 "metal": bar.metal,
+                "producer": bar.producer,
                 "name": bar.name,
                 "label": bar.label,
                 "weight_g": bar.weight_g,
@@ -366,7 +374,7 @@ def main(argv: list[str] | None = None) -> int:
     for bar in sorted(bars, key=lambda b: (b.metal, b.weight_g)):
         price, check = final[bar.product_id]
         zl = f"{price // 100:,}".replace(",", " ") + f",{price % 100:02d} zł"
-        print(f"  {bar.metal:6} {bar.label:28} {zl:>15}  {'na stanie' if bar.in_stock else 'brak':9}  SKU {bar.sku}  [{check}]")
+        print(f"  {bar.metal:6} {bar.producer:16} {bar.label:28} {zl:>15}  {'na stanie' if bar.in_stock else 'brak':9}  SKU {bar.sku}  [{check}]")
     for k, v in spot.items():
         print(f"  spot {k}: {v['usd_oz']} USD/oz, USD/PLN {v['usd_pln']}, {v['quote_time']}")
 

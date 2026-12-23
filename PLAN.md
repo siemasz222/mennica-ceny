@@ -8,7 +8,7 @@ Rozeznanie zrobione 6.12.2026 (niedziela). Aplikacja jeszcze nie istnieje, to je
 |---|---|
 | Gdzie działa zbieranie | GitHub Actions (chmura), wykresy na GitHub Pages |
 | Jak często | raz dziennie |
-| Co śledzimy | pojedyncze sztabki Mennicy Polskiej, złoto i srebro (bez zestawów i bez innych producentów) |
+| Co śledzimy | pojedyncze sztabki złota i srebra wszystkich producentów (bez zestawów); strona pokazuje najtańszą dostępną w każdej gramaturze, bez odlewanych (zmiana z 23.12.2026, wcześniej tylko Mennica Polska) |
 
 ## Co ustaliłem na stronie
 
