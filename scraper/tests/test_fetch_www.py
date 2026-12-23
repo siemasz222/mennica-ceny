@@ -54,7 +54,8 @@ class SaveTest(unittest.TestCase):
         rows = [(r["date"], r["price_grosze"], r["fetched_at_utc"], r["price_check"]) for r in fp.read_csv(fp.PRICES_CSV)]
         self.assertEqual(rows, [("2026-12-22", "1630000", "t0", "www"), ("2026-12-23", "1641000", "t2", "www")])
         self.assertEqual(len(fp.read_csv(fp.SPOT_CSV)), 1)
-        self.assertEqual(json.loads(fp.PRODUCTS_JSON.read_text())["3972"]["last_seen"], "2026-12-23")
+        self.assertEqual(json.loads(fp.PRODUCTS_JSON.read_text())["3972"], {
+            "last_seen": "2026-12-23", "www_url": fw.PRODUCT_URL + "sztabka-zlota-mennica-polska-1oz"})
 
     def test_shop_reading_wins(self):
         shop = dict.fromkeys(fp.PRICES_HEADER, "1") | {"date": "2026-12-23", "price_check": "ok"}

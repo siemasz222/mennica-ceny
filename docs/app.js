@@ -119,6 +119,8 @@ function build(productsObj, priceRows, spotRows) {
     (series[r.product_id] = series[r.product_id] || new Map()).set(r.date, {
       p: Number(r.price_grosze),
       s: r.in_stock === '1',
+      www: r.price_check === 'www', // cena z www.mennica.com.pl, bez hitów cenowych sklepu
+      at: r.fetched_at_utc,
     });
     if (r.fetched_at_utc > lastFetched) {
       lastFetched = r.fetched_at_utc;
@@ -338,6 +340,14 @@ function toggleSeries(id) {
 
 // ------------------------------------------------------------ renderowanie
 
+function fmtTime(utc) {
+  return new Date(utc).toLocaleTimeString('pl-PL', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' });
+}
+const NO_HITS_TITLE = 'Cena ze strony www.mennica.com.pl, która nie pokazuje hitów cenowych. W sklepie może być taniej.';
+function noHits(p, v) {
+  return v.www ? `<a class="sku" href="${esc(p.www_url)}" target="_blank" rel="noopener" title="${NO_HITS_TITLE}">bez hitów, z godz. ${fmtTime(v.at)} ↗</a>` : '';
+}
+
 function renderSubtitle() {
   const el = document.getElementById('subtitle');
   if (!D.first) {
@@ -385,10 +395,10 @@ function renderTiles() {
   const hero = `<div class="tile hero-tile${p.metal === 'srebro' ? ' silver' : ''}">
       <div class="k">Sztabka ${METAL_GEN[p.metal]} ${esc(p.display)}</div>
       <div class="hero-split">
-        <div><div class="hk">Kupisz w sklepie za</div><div class="v">${fmtGrosze(l.p)}</div></div>
+        <div><div class="hk">${l.www ? 'Cena bez hitów cenowych' : 'Kupisz w sklepie za'}</div><div class="v">${fmtGrosze(l.p)}</div></div>
         <div class="bb"><div class="hk">Mennica odkupi za</div><div class="v">${bb ? fmtGrosze(bb.g) : '—'}</div></div>
       </div>
-      <div class="s">${fmtNum(perGram(p, l.p))} zł za gram · ${stockPill(l.s)} · ${fmtDate(l.date)}</div>
+      <div class="s">${fmtNum(perGram(p, l.p))} zł za gram · ${stockPill(l.s)} · ${fmtDate(l.date)}${l.www ? `, godz. ${fmtTime(l.at)}<br>Źródło: <a href="${esc(p.www_url)}" target="_blank" rel="noopener">www.mennica.com.pl ↗</a>. W sklepie może być taniej, jeśli sztabka jest hitem cenowym.` : ''}</div>
     </div>`;
   const gap = bb ? l.p - bb.g : null;
   el.innerHTML = [
@@ -435,6 +445,7 @@ function tooltipVal(p, v, base) {
   if (state.mode === 'pln') parts.push(fmtGrosze(v.p));
   if (state.mode === 'perg') parts.push(`${fmtNum(perGram(p, v.p))} zł/g`, fmtGrosze(v.p));
   if (state.mode === 'pct') parts.push(base ? fmtPct(v.p / base - 1, 2) : '—', fmtGrosze(v.p));
+  if (v.www) parts.push('bez hitów');
   if (!v.s) parts.push('brak na stanie');
   return parts.join(' · ');
 }
@@ -589,7 +600,7 @@ function fillLineReadout(days, sel, i) {
     if (sel.length === 1 && withBb) {
       const color = slotColor(slot);
       const gap = v && bb != null ? `<div class="ro-row ro-gap"><span>Różnica</span><b>−${fmtGrosze(v.p - bb)} (${fmtPct(-(v.p - bb) / v.p, 1)})</b></div>` : '';
-      return `<div class="ro-row"><span><i class="ro-dot" style="background:${color}"></i>Sklep${oos}</span><b>${shop}</b></div>
+      return `<div class="ro-row"><span><i class="ro-dot" style="background:${color}"></i>${v && v.www ? 'Mennica (bez hitów)' : 'Sklep'}${oos}</span><b>${shop}</b></div>
         <div class="ro-row"><span><i class="ro-dash"></i>Odkup</span><b>${bb == null ? 'brak notowania' : short(p, bb)}</b></div>${gap}`;
     }
     return `<div class="ro-row${withBb ? ' ro-3' : ''}"><span><i class="ro-dot" style="background:${slotColor(slot)}"></i>${name}${oos}</span><b>${shop}</b>${withBb ? `<span class="ro-bb">${bb == null ? '—' : short(p, bb)}</span>` : ''}</div>`;
@@ -621,7 +632,7 @@ function renderTable() {
     const ch = c1 ? `${arrow(c1.abs)}${fmtPct(c1.pct, 2)}` : '—';
     return `<tr data-id="${p.id}" class="${state.featured[state.metal] === p.id ? 'featured' : ''}">
       <td>${esc(p.label)} <span class="sku">SKU ${esc(p.sku)}</span></td>
-      <td class="num">${fmtGrosze(l.p)}${l.date === D.last ? '' : `<br><span class="sku">z ${fmtDate(l.date)}</span>`}</td>
+      <td class="num">${fmtGrosze(l.p)}${l.www ? `<br>${noHits(p, l)}` : ''}${l.date === D.last ? '' : `<br><span class="sku">z ${fmtDate(l.date)}</span>`}</td>
       <td class="num">${fmtNum(perg)}</td>
       <td class="num${c1 && c1.abs > 0 ? ' up' : c1 && c1.abs < 0 ? ' down' : ''}" title="${c1 ? `${fmtGrosze(c1.abs)} od ${fmtDate(c1.from)}` : 'za krótka historia'}">${ch}</td>
       <td class="num">${prem == null ? '—' : fmtPct(prem, 1, false)}</td>
@@ -698,7 +709,7 @@ function renderPremium() {
     note.textContent = 'Brak notowań kruszcu.';
   } else {
     const usdOz = state.metal === 'zloto' ? s.gold : s.silver;
-    note.textContent = `Ostatnie notowanie ze strony odkupu: ${fmtNum(usdOz)} USD/oz, USD/PLN ${fmtNum(s.usd, 4)} (z ${s.when}). ` +
+    note.textContent = `Ostatnie notowanie ze stron Mennicy: ${fmtNum(usdOz)} USD/oz, USD/PLN ${fmtNum(s.usd, 4)} (z ${s.when}). ` +
       (state.metal === 'srebro' ? 'W cenie srebra jest 23% VAT, więc narzut nie spadnie poniżej ok. 23%.' : 'Złoto inwestycyjne jest zwolnione z VAT.') +
       ' Wykres pokazuje sztabki zaznaczone na wykresie głównym.';
   }

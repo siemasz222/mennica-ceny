@@ -162,8 +162,9 @@ def save(readings: dict[str, Reading], spot: dict | None, today: str) -> int:
         fp.write_csv(fp.SPOT_CSV, fp.SPOT_HEADER, spots)
 
     products = json.loads(fp.PRODUCTS_JSON.read_text(encoding="utf-8"))
-    for product_id in ids:
-        products[product_id]["last_seen"] = today
+    for sku in readings:
+        product_id, slug, _ = PAGES[sku]
+        products[product_id].update(last_seen=today, www_url=PRODUCT_URL + slug)
     fp.write_json(fp.PRODUCTS_JSON, products)
     return len(readings)
 
