@@ -571,3 +571,5 @@ tbody tr.featured td:first-child { font-weight: 700; }
   #bars-table tbody tr.featured td:first-child { background: color-mix(in srgb, var(--gold-2) 22%, var(--surface-1)); }
   #bars-table .sku { display: block; font-size: 11px; }
 }
+
+.hero-tile .s a { color: inherit; font-weight: 600; }
