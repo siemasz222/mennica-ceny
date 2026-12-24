@@ -109,7 +109,7 @@ function cheapestByWeight(bars, priceRows) {
   const series = {};
   for (const r of priceRows) {
     const bar = bars[r.product_id];
-    if (!bar || isCast(bar)) continue;
+    if (!bar || isCast(bar) || r.price_check === 'hit') continue; // hity cenowe: pasek na górze (currentHits), nie cena standardowa
     const id = `${bar.metal}-${bar.weight_g}`;
     if (!products[id]) {
       const ounce = Math.abs(bar.weight_g - GRAMS_PER_OZ) < 0.01;
@@ -134,6 +134,16 @@ function cheapestByWeight(bars, priceRows) {
     }
   }
   return { products, series };
+}
+
+// Hity z ostatniego odczytu sklepu, od najtańszego za gram. Starszych niż dzień nie pokazujemy, bo mogły się skończyć.
+function currentHits(bars, priceRows, lastDate) {
+  const shopDate = priceRows.reduce((max, r) => (r.price_check !== 'www' && r.date > max ? r.date : max), '');
+  if (!shopDate || shopDate < addDays(lastDate, -1)) return [];
+  return priceRows
+    .filter((r) => r.date === shopDate && r.price_check === 'hit' && r.in_stock === '1' && bars[r.product_id])
+    .map((r) => ({ bar: bars[r.product_id], p: Number(r.price_grosze), date: r.date, at: r.fetched_at_utc }))
+    .sort((a, b) => a.p / a.bar.weight_g - b.p / b.bar.weight_g);
 }
 
 function build(productsObj, priceRows, spotRows) {
@@ -169,6 +179,7 @@ function build(productsObj, priceRows, spotRows) {
   }, '');
   return {
     bars,
+    hits: last ? currentHits(bars, priceRows, last) : [],
     othersSince,
     products,
     series,
@@ -217,6 +228,9 @@ function makeDemo(real) {
       quote_time: d + ' 23:57:30',
     });
   });
+  // Przykładowy hit, żeby pasek było widać w podglądzie.
+  const oz = priceRows.find((r) => r.date === last && real.bars[r.product_id].metal === 'zloto' && Math.abs(real.bars[r.product_id].weight_g - GRAMS_PER_OZ) < 0.01);
+  if (oz) priceRows.push({ ...oz, price_grosze: String(Math.round((oz.price_grosze * 0.95) / 500) * 500), price_check: 'hit', in_stock: '1' });
   return build(real.bars, priceRows, spotRows);
 }
 
@@ -379,6 +393,14 @@ function noHits(v) {
   return v.www ? `<a class="sku" href="${esc(v.bar.www_url)}" target="_blank" rel="noopener" title="${NO_HITS_TITLE}">bez hitów, z godz. ${fmtTime(v.at)} ↗</a>` : '';
 }
 
+function renderHits() {
+  const el = document.getElementById('hits');
+  el.hidden = !D.hits.length;
+  if (!D.hits.length) return;
+  const items = D.hits.map((h) => `<a href="${esc(h.bar.url)}" target="_blank" rel="noopener">${h.bar.metal === 'zloto' ? 'Złoto' : 'Srebro'} ${esc(h.bar.producer)} ${esc(h.bar.label)} <b>${fmtGrosze(h.p)}</b> ↗</a>`);
+  el.innerHTML = `<span class="hits-title">Sprawdź hity cenowe!</span>${items.join('')}<span class="hits-when">odczyt ze sklepu: ${fmtDate(D.hits[0].date)}, godz. ${fmtTime(D.hits[0].at)}</span>`;
+}
+
 function renderSourceLinks() {
   document.getElementById('www-links').innerHTML = Object.values(D.bars).filter((b) => b.www_url && !isCast(b)).sort((a, b) => a.weight_g - b.weight_g)
     .map((p) => `<a href="${esc(p.www_url)}" target="_blank" rel="noopener">${esc(p.label)}</a>`).join(', ');
@@ -433,7 +455,7 @@ function renderTiles() {
   const hero = `<div class="tile hero-tile${p.metal === 'srebro' ? ' silver' : ''}">
       <div class="k">Sztabka ${METAL_GEN[p.metal]} ${esc(p.display)}</div>
       <div class="hero-split">
-        <div><div class="hk">${l.www ? 'Cena bez hitów cenowych' : 'Kupisz w sklepie za'}</div><div class="v">${fmtGrosze(l.p)}</div></div>
+        <div><div class="hk">Cena standardowa</div><div class="v">${fmtGrosze(l.p)}</div></div>
         <div class="bb"><div class="hk">Mennica odkupi za</div><div class="v">${bb ? fmtGrosze(bb.g) : '—'}</div></div>
       </div>
       <div class="s">${fmtNum(perGram(p, l.p))} zł za gram · ${stockPill(l.s)} · ${fmtDate(l.date)}${l.www ? `, godz. ${fmtTime(l.at)}` : ''}<br>Producent: <b>${esc(l.bar.producer)}</b>${othersTxt}${l.www ? `<br>Źródło: <a href="${esc(l.bar.www_url)}" target="_blank" rel="noopener">www.mennica.com.pl ↗</a>. W sklepie może być taniej, jeśli sztabka jest hitem cenowym albo ma ją inny producent.` : ''}</div>
@@ -458,7 +480,7 @@ function renderChips() {
     const s = sel.find((x) => x.id === p.id);
     const l = latest(p.id);
     const dot = s ? `background:${slotColor(s.slot)};border-color:${slotColor(s.slot)}` : '';
-    return `<button type="button" class="chip${s ? ' on' : ''}${l && !l.s ? ' oos' : ''}" data-id="${p.id}" aria-pressed="${!!s}" title="${l.www ? 'Cena bez hitów' : 'Najtańsza'}: ${esc(l.bar.producer)} (SKU ${esc(l.bar.sku)})${l && !l.s ? ', brak na stanie' : ''}"><span class="dot" style="${dot}"></span>${esc(p.display)}${l && !l.s ? '<span class="oos-mark" aria-hidden="true"></span>' : ''}</button>`;
+    return `<button type="button" class="chip${s ? ' on' : ''}${l && !l.s ? ' oos' : ''}" data-id="${p.id}" aria-pressed="${!!s}" title="Cena standardowa: ${esc(l.bar.producer)} (SKU ${esc(l.bar.sku)})${l && !l.s ? ', brak na stanie' : ''}"><span class="dot" style="${dot}"></span>${esc(p.display)}${l && !l.s ? '<span class="oos-mark" aria-hidden="true"></span>' : ''}</button>`;
   }).join('');
 }
 
@@ -808,11 +830,8 @@ function renderPremium() {
 }
 
 function renderScopeNote() {
-  // Ceny z www nie obejmują hitów ani innych producentów, więc nie nazywamy ich najtańszymi.
-  const www = productsOf(state.metal).some((p) => latest(p.id).www);
-  document.getElementById('table-title').textContent = www ? 'Sztabki według gramatury' : 'Najtańsza sztabka w każdej gramaturze';
-  document.getElementById('scope-note').textContent = 'Z odczytu sklepu pokazujemy dla każdej gramatury najtańszą dostępną sztabkę, bez względu na producenta. Sztabek odlewanych nie bierzemy pod uwagę. ' +
-    (www ? 'Ceny „bez hitów” to zwykłe ceny Mennicy Polskiej z www.mennica.com.pl, w sklepie może być taniej. ' : '') +
+  document.getElementById('table-title').textContent = 'Sztabki według gramatury';
+  document.getElementById('scope-note').textContent = 'Pokazujemy ceny standardowe, bez hitów cenowych. Sztabek odlewanych nie bierzemy pod uwagę. ' +
     (D.othersSince ? `Innych producentów niż Mennica Polska zapisujemy od ${fmtDate(D.othersSince)}, wcześniejsze ceny dotyczą tylko jej sztabek.`
       : 'Na razie w danych są tylko sztabki Mennicy Polskiej, inni producenci dojdą z najbliższym odczytem ze sklepu.');
 }
@@ -824,6 +843,7 @@ function renderAll() {
   renderSubtitle();
   renderScopeNote();
   renderSourceLinks();
+  renderHits();
   renderTiles();
   renderChips();
   renderTable();

@@ -6,9 +6,9 @@
   <title>Ceny sztabek w Mennicy</title>
   <meta name="description" content="Historia cen sztabek złota i srebra w Mennicy, po jednej na gramaturę.">
   <meta name="theme-color" content="#1b1407">
-  <link rel="stylesheet" href="style.css?v=20261223x">
+  <link rel="stylesheet" href="style.css?v=20261224k">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js" defer></script>
-  <script src="app.js?v=20261223x" defer></script>
+  <script src="app.js?v=20261224k" defer></script>
 </head>
 <body>
   <div id="demo-banner" class="banner" hidden>
@@ -35,6 +35,7 @@
   </header>
 
   <main>
+    <aside class="hits" id="hits" aria-label="Hity cenowe w sklepie" hidden></aside>
     <div class="metal-tabs" role="tablist" aria-label="Metal">
       <button type="button" role="tab" data-metal="zloto" aria-selected="true"><span class="coin" aria-hidden="true"></span>Złoto</button>
       <button type="button" role="tab" data-metal="srebro" aria-selected="false"><span class="coin" aria-hidden="true"></span>Srebro</button>

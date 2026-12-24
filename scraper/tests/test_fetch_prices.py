@@ -171,6 +171,23 @@ class SaveTest(unittest.TestCase):
         self.assertFalse(fp.PRICES_CSV.exists())
 
 
+class HitsTest(SaveTest):
+    LABEL = '<span class="news">Dostępny od ręki ON-LINE</span>'
+
+    def test_label_not_menu(self):
+        page = load_html("product_3972_1oz.html")
+        self.assertIn("HIT CENOWY", page)  # jest w menu
+        self.assertFalse(fp.is_price_hit(page))
+        self.assertTrue(fp.is_price_hit(page.replace(self.LABEL, self.LABEL + "<span>Hit cenowy</span>")))
+
+    def test_hit_is_saved_next_to_standard_price(self):
+        self.final[3972] = (1600000, "hit")
+        www = dict.fromkeys(fp.PRICES_HEADER, "") | {"date": "2026-12-23", "product_id": "3972", "price_check": "www"}
+        fp.write_csv(fp.PRICES_CSV, fp.PRICES_HEADER, [www])
+        fp.save(self.bars, self.final, self.spot, "2026-12-23", "t1", force=False)
+        self.assertEqual(sorted(r["price_check"] for r in self.rows() if r["product_id"] == "3972"), ["hit", "www"])
+
+
 class RefusalTest(unittest.TestCase):
     def refuse(self, code):
         err = urllib.error.HTTPError("https://x", code, "nie", {}, None)

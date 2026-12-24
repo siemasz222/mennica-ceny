@@ -1,10 +1,7 @@
 """Pobiera ceny sztabek złota z firmowej strony Mennicy, www.mennica.com.pl.
 
-Zapasowe źródło na czas, gdy sklep inwestycje.mennica.com.pl odrzuca odczyt.
-Obejmuje tylko sztabki, których cena zgadza się tam z ceną sklepu (sprawdzone 2026-12-23
-względem odczytu ze sklepu z 2026-12-22, po przeliczeniu kursem kruszcu).
-Wiersze mają w prices.csv `price_check` = "www". Odczyt ze sklepu z tego samego dnia
-ma pierwszeństwo: nie jest nadpisywany.
+Źródło cen standardowych, bez hitów cenowych sklepu. Wiersze mają w prices.csv
+`price_check` = "www" i pierwszeństwo przed ceną ze sklepu z tego samego dnia.
 
 Użycie:
     python scraper/fetch_www.py            # odczyt i zapis
@@ -31,16 +28,18 @@ PRODUCT_URL = BASE_URL + "/produkt-inwestycyjny/"
 SPOT_URL = BASE_URL + "/analiza-rynku-zlota"
 SOURCE = "www"
 
-# Pominięte celowo: 2 g, 100 g i 1000 g mają na www inną cenę niż w sklepie,
+# Ceny standardowe, bez hitów. Pominięte celowo: 1000 g ma na www inną cenę niż w sklepie,
 # a srebra oraz 0,25 g i 0,5 g na www nie znaleziono.
 # SKU -> (id produktu w naszych danych, strona, nazwa w tytule strony)
 PAGES = {
     "8111545": ("3780", "sztabka-zlota-mennica-polska-1g", "1 g"),
+    "8111546": ("142977", "sztabka-zlota-mennica-polska-2g", "2 g"),
     "8110441": ("3807", "sztabka-zlota-mennica-polska-5g", "5 g"),
     "8110442": ("4395", "sztabka-zlota-mennica-polska-10g", "10 g"),
     "8110443": ("3753", "sztabka-zlota-mennicy-polskiej-20-g", "20 g"),
     "8110444": ("3972", "sztabka-zlota-mennica-polska-1oz", "1 oz"),
     "8110445": ("3754", "sztabka-zlota-mennicy-polskiej-50-g", "50 g"),
+    "8110446": ("40775", "sztabka-zlota-mennicy-polskiej-100-g", "100 g"),
     "5505135": ("7739", "sztabka-zlota-mennicy-polskiej-100-g-odlewana", "100 g (odlewana)"),
     "5505136": ("7589", "sztabka-zlota-mennicy-polskiej-250-g", "250 g (odlewana)"),
     "5505137": ("7880", "sztabka-zlota-mennicy-polskiej-500-g", "500 g (odlewana)"),
@@ -134,13 +133,11 @@ def collect(log=print) -> tuple[dict[str, Reading], dict | None]:
     return readings, spot
 
 
-def save(readings: dict[str, Reading], spot: dict | None, today: str) -> int:
-    """Zapisuje ceny z dzisiaj. Zwraca liczbę zapisanych sztabek (0, gdy jest już odczyt ze sklepu)."""
-    rows = fp.read_csv(fp.PRICES_CSV)
-    if any(r["date"] == today and r["price_check"] != SOURCE for r in rows):
-        return 0
+def save(readings: dict[str, Reading], spot: dict | None, today: str) -> None:
+    """Zapisuje ceny z dzisiaj w miejsce wcześniejszych z tego dnia. Hity ze sklepu zostają obok."""
     ids = {PAGES[sku][0] for sku in readings}
-    rows = [r for r in rows if not (r["date"] == today and r["product_id"] in ids)]
+    rows = [r for r in fp.read_csv(fp.PRICES_CSV)
+            if r["date"] != today or r["product_id"] not in ids or r["price_check"] == fp.HIT]
     for sku, reading in readings.items():
         rows.append({
             "date": today,
@@ -155,8 +152,10 @@ def save(readings: dict[str, Reading], spot: dict | None, today: str) -> int:
     fp.write_csv(fp.PRICES_CSV, fp.PRICES_HEADER, rows)
 
     if spot:
-        spots = [r for r in fp.read_csv(fp.SPOT_CSV) if r["date"] != today]
-        spots.append({"date": today, "fetched_at_utc": utc_stamp(), "silver_usd_oz": "", **spot})
+        spots = fp.read_csv(fp.SPOT_CSV)
+        silver = next((r["silver_usd_oz"] for r in spots if r["date"] == today), "")  # srebro jest tylko w sklepie
+        spots = [r for r in spots if r["date"] != today]
+        spots.append({"date": today, "fetched_at_utc": utc_stamp(), "silver_usd_oz": silver, **spot})
         spots.sort(key=lambda r: r["date"])
         fp.write_csv(fp.SPOT_CSV, fp.SPOT_HEADER, spots)
 
@@ -165,7 +164,6 @@ def save(readings: dict[str, Reading], spot: dict | None, today: str) -> int:
         product_id, slug, _ = PAGES[sku]
         products[product_id].update(last_seen=today, www_url=PRODUCT_URL + slug)
     fp.write_json(fp.PRODUCTS_JSON, products)
-    return len(readings)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -183,8 +181,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         return 0
     today = fp.warsaw_now(datetime.now(timezone.utc)).date().isoformat()
-    n = save(readings, spot, today)
-    print(f"Zapisano {n} cen." if n else "Jest już dzisiejszy odczyt ze sklepu, nic nie zmieniam.")
+    save(readings, spot, today)
+    print(f"Zapisano {len(readings)} cen.")
     return 0
 
 

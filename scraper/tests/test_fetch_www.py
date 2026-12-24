@@ -57,11 +57,20 @@ class SaveTest(unittest.TestCase):
         self.assertEqual(json.loads(fp.PRODUCTS_JSON.read_text())["3972"], {
             "last_seen": "2026-12-23", "www_url": fw.PRODUCT_URL + "sztabka-zlota-mennica-polska-1oz"})
 
-    def test_shop_reading_wins(self):
-        shop = dict.fromkeys(fp.PRICES_HEADER, "1") | {"date": "2026-12-23", "price_check": "ok"}
-        fp.write_csv(fp.PRICES_CSV, fp.PRICES_HEADER, [shop])
-        self.assertEqual(fw.save(self.reading(1640000, "t1"), self.spot, "2026-12-23"), 0)
-        self.assertEqual(fp.read_csv(fp.PRICES_CSV), [shop])
+    def row(self, product_id, check, price="1"):
+        return dict.fromkeys(fp.PRICES_HEADER, "") | {
+            "date": "2026-12-23", "product_id": product_id, "price_check": check, "price_grosze": price}
+
+    def test_standard_price_replaces_shop_but_keeps_hit_and_other_bars(self):
+        fp.write_csv(fp.PRICES_CSV, fp.PRICES_HEADER, [self.row("3972", "ok"), self.row("3972", "hit"), self.row("132129", "ok")])
+        fw.save(self.reading(1640000, "t1"), self.spot, "2026-12-23")
+        got = sorted((r["product_id"], r["price_check"]) for r in fp.read_csv(fp.PRICES_CSV))
+        self.assertEqual(got, [("132129", "ok"), ("3972", "hit"), ("3972", "www")])
+
+    def test_keeps_silver_quote_from_shop(self):
+        fp.write_csv(fp.SPOT_CSV, fp.SPOT_HEADER, [dict.fromkeys(fp.SPOT_HEADER, "") | {"date": "2026-12-23", "silver_usd_oz": "41.37"}])
+        fw.save(self.reading(1640000, "t1"), self.spot, "2026-12-23")
+        self.assertEqual(fp.read_csv(fp.SPOT_CSV)[0]["silver_usd_oz"], "41.37")
 
 
 if __name__ == "__main__":
