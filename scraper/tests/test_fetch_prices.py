@@ -9,8 +9,10 @@ import json
 import sys
 import tempfile
 import unittest
+import urllib.error
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -167,6 +169,34 @@ class SaveTest(unittest.TestCase):
         with self.assertRaises(fp.FetchError):
             fp.save(self.bars, bad, self.spot, "2026-12-06", "t1", force=False)
         self.assertFalse(fp.PRICES_CSV.exists())
+
+
+class RefusalTest(unittest.TestCase):
+    def refuse(self, code):
+        err = urllib.error.HTTPError("https://x", code, "nie", {}, None)
+        return mock.patch.object(fp.urllib.request, "urlopen", side_effect=err)
+
+    def test_refusal_is_not_retried(self):
+        with self.refuse(403) as get, self.assertRaises(fp.ShopRefused):
+            fp.http_get("https://x")
+        self.assertEqual(get.call_count, 1)
+
+    def test_refusal_ends_quietly_and_saves_nothing(self):
+        with self.refuse(403), mock.patch.object(fp, "save") as save:
+            self.assertEqual(fp.main(["--force"]), 0)
+        save.assert_not_called()
+
+    def test_server_error_is_retried_and_reported(self):
+        with self.refuse(500) as get, mock.patch.object(fp.time, "sleep"):
+            self.assertEqual(fp.main(["--force"]), 1)
+        self.assertEqual(get.call_count, fp.RETRIES)
+
+    def test_refusal_on_product_page_stops_reading(self):
+        products = load_json("api_cat160.json")
+        with mock.patch.object(fp, "fetch_category", return_value=products), mock.patch.object(fp.time, "sleep"), \
+                self.refuse(403) as get, self.assertRaises(fp.ShopRefused):
+            fp.collect(log=lambda *_: None)
+        self.assertEqual(get.call_count, 1)
 
 
 if __name__ == "__main__":

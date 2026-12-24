@@ -23,7 +23,7 @@ apt-get update -qq
 apt-get install -y -qq curl git python3 tzdata ca-certificates tar >/dev/null
 
 echo "== Czy sklep Mennicy wpuszcza ten serwer?"
-code=$(curl -s -o /dev/null -w '%{http_code}' -m 30 -A "Mozilla/5.0" \
+code=$(curl -s -o /dev/null -w '%{http_code}' -m 30 -A "mennica-ceny/1.0 (prywatny skrypt do sledzenia cen)" \
   "https://inwestycje.mennica.com.pl/wp-json/wc/store/v1/products?category=160&per_page=1" || true)
 echo "Odpowiedź sklepu: HTTP $code"
 if [ "$code" != "200" ]; then

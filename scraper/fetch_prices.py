@@ -28,18 +28,9 @@ from pathlib import Path
 
 BASE_URL = "https://inwestycje.mennica.com.pl"
 CATEGORIES = {160: "zloto", 170: "srebro"}  # Sztabki złota, Sztabki srebra
-# Od 2026-12-18 sklep odrzuca (HTTP 403) zapytania z nietypowym User-Agentem,
-# dlatego przedstawiamy się jak zwykła przeglądarka.
-USER_AGENT = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-)
-HEADERS = {
-    "User-Agent": USER_AGENT,
-    "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
-    "Accept-Language": "pl-PL,pl;q=0.9,en;q=0.8",
-    "Referer": "https://inwestycje.mennica.com.pl/",
-}
+# Przedstawiamy się wprost. Gdy sklep odmawia (4xx), nie ponawiamy i nie szukamy obejścia.
+USER_AGENT = "mennica-ceny/1.0 (prywatny skrypt do sledzenia cen)"
+HEADERS = {"User-Agent": USER_AGENT}
 TIMEOUT_S = 30
 PAUSE_S = 1.5  # przerwa między zapytaniami, żeby nie obciążać sklepu
 RETRIES = 3
@@ -66,6 +57,10 @@ PRODUCT_PRICE_BLOCK_RE = re.compile(
 
 class FetchError(RuntimeError):
     pass
+
+
+class ShopRefused(FetchError):
+    """Sklep odmówił odczytu (HTTP 401, 403 lub 429). To nie awaria, tylko jego decyzja."""
 
 
 # ---------------------------------------------------------------- czas
@@ -97,10 +92,14 @@ def http_get(url: str) -> tuple[str, dict]:
             with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:
                 body = resp.read().decode("utf-8")
                 return body, dict(resp.headers)
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403, 429):
+                raise ShopRefused(f"{url}: HTTP {e.code}") from e
+            last_err = e
         except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
             last_err = e
-            if attempt < RETRIES:
-                time.sleep(5 * attempt)
+        if attempt < RETRIES:
+            time.sleep(5 * attempt)
     raise FetchError(f"Nie udało się pobrać {url}: {last_err}")
 
 
@@ -229,6 +228,8 @@ def collect(log=print) -> tuple[list[Bar], dict[int, tuple[int, str]], dict]:
         try:
             page_html, _ = http_get(bar.url)
             page_price = parse_product_page_price(page_html)
+        except ShopRefused:
+            raise
         except FetchError as e:
             log(f"  ! {bar.product_id} {bar.label}: {e}")
             page_price = None
@@ -249,6 +250,8 @@ def collect(log=print) -> tuple[list[Bar], dict[int, tuple[int, str]], dict]:
         time.sleep(PAUSE_S)
         try:
             spot[key] = parse_spot_page(http_get(BASE_URL + path)[0])
+        except ShopRefused:
+            raise
         except FetchError as e:
             log(f"  ! notowanie {key}: {e}")
     return bars, final, spot
@@ -367,6 +370,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Odczyt {today} ({fetched_at})")
     try:
         bars, final, spot = collect()
+    except ShopRefused as e:
+        # Bez kodu błędu: to spodziewany wynik, a nie awaria do zgłaszania mailem co dzień.
+        print(f"::notice title=Sklep nadal odmawia odczytu::{e}. Ceny zostają z www.mennica.com.pl.")
+        return 0
     except FetchError as e:
         print(f"BŁĄD: {e}", file=sys.stderr)
         return 1
