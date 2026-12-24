@@ -43,6 +43,9 @@ SPOT_CSV = DATA_DIR / "spot.csv"
 PRODUCTS_JSON = DATA_DIR / "products.json"
 
 PRICES_HEADER = ["date", "fetched_at_utc", "product_id", "sku", "price_grosze", "in_stock", "price_check"]
+# price_check: "ok", "mismatch", "page_missing", "manual", "www" (cena standardowa z www.mennica.com.pl)
+# i "hit" (hit cenowy w sklepie, aplikacja go nie pokazuje).
+HIT = "hit"
 SPOT_HEADER = ["date", "fetched_at_utc", "gold_usd_oz", "silver_usd_oz", "usd_pln", "quote_time"]
 
 # „Sztabka Złota – Mennica Polska – 1 oz”, „Sztabka Złota – Argor Heraeus – 31,1 g”
@@ -182,6 +185,12 @@ def parse_product_page_price(page_html: str) -> int | None:
     return amount_to_grosze(a.group(1)) if a else None
 
 
+def is_price_hit(page_html: str) -> bool:
+    """Czy sztabka ma na zdjęciu etykietę „Hit cenowy”. Samo „Hit cenowy” jest też w menu każdej strony."""
+    m = re.search(r'<div class="product-labels">(.*?)</div>', page_html, re.DOTALL)
+    return bool(m and re.search(r"hit\s+cenowy", html.unescape(m.group(1)), re.IGNORECASE))
+
+
 def parse_spot_page(page_html: str) -> dict:
     metal = re.search(r'data-goldprice="([\d.]+)"', page_html)
     usd = re.search(r'data-actualUSD="([\d.]+)"', page_html)
@@ -225,9 +234,11 @@ def collect(log=print) -> tuple[list[Bar], dict[int, tuple[int, str]], dict]:
     final: dict[int, tuple[int, str]] = {}
     for bar in bars:
         time.sleep(PAUSE_S)
+        hit = False
         try:
             page_html, _ = http_get(bar.url)
             page_price = parse_product_page_price(page_html)
+            hit = is_price_hit(page_html)
         except ShopRefused:
             raise
         except FetchError as e:
@@ -240,6 +251,8 @@ def collect(log=print) -> tuple[list[Bar], dict[int, tuple[int, str]], dict]:
             final[bar.product_id] = (page_price, "mismatch")
         else:
             final[bar.product_id] = (page_price, "ok")
+        if hit:
+            final[bar.product_id] = (final[bar.product_id][0], HIT)
 
     missing = sum(1 for _, c in final.values() if c == "page_missing")
     if missing > len(bars) / 2:
@@ -292,6 +305,16 @@ def validate(bars: list[Bar], final: dict[int, tuple[int, str]], previous_count:
         raise FetchError(f"Liczba sztabek spadła z {previous_count} do {len(bars)}. Sklep zmienił format?")
 
 
+def new_hits(bars: list[Bar], final: dict[int, tuple[int, str]], rows: list[dict]) -> list[dict]:
+    """Hity, których nie było w poprzednim odczycie sklepu, żeby nie powiadamiać co dzień o tym samym."""
+    previous = {r["product_id"]: r["price_check"] for r in rows if r["price_check"] != "www"}
+    return [
+        {"producer": b.producer, "label": b.label, "price_grosze": final[b.product_id][0], "in_stock": b.in_stock, "url": b.url}
+        for b in bars
+        if final[b.product_id][1] == HIT and previous.get(str(b.product_id)) != HIT
+    ]
+
+
 def save(bars, final, spot, today: str, fetched_at: str, force: bool) -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     prices = read_csv(PRICES_CSV)
@@ -299,9 +322,13 @@ def save(bars, final, spot, today: str, fetched_at: str, force: bool) -> None:
     previous_count = sum(1 for r in prices if previous_dates and r["date"] == previous_dates[-1])
     validate(bars, final, previous_count)
 
-    prices = [r for r in prices if r["date"] != today]
+    # Cena standardowa z www ma pierwszeństwo; hit zapisujemy obok niej.
+    prices = [r for r in prices if r["date"] != today or r["price_check"] == "www"]
+    from_www = {r["product_id"] for r in prices if r["date"] == today}
     for bar in sorted(bars, key=lambda b: (b.metal, b.weight_g, b.product_id)):
         price, check = final[bar.product_id]
+        if str(bar.product_id) in from_www and check != HIT:
+            continue
         prices.append(
             {
                 "date": today,
@@ -357,6 +384,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--force", action="store_true", help="nadpisz dzisiejszy odczyt, jeśli już jest")
     ap.add_argument("--dry-run", action="store_true", help="pobierz i wypisz, bez zapisu")
+    ap.add_argument("--hits-file", type=Path, help="zapisz tu nowe hity cenowe (JSON), jeśli są")
     args = ap.parse_args(argv)
 
     now_utc = datetime.now(timezone.utc).replace(microsecond=0)
@@ -387,11 +415,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.dry_run:
         return 0
+    hits = new_hits(bars, final, read_csv(PRICES_CSV))
     try:
         save(bars, final, spot, today, fetched_at, args.force)
     except FetchError as e:
         print(f"BŁĄD: {e}", file=sys.stderr)
         return 1
+    if hits and args.hits_file:
+        write_json(args.hits_file, hits)
     print(f"Zapisano ceny ({len(bars)} szt.) do {PRICES_CSV.relative_to(ROOT)}")
     return 0
 
