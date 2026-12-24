@@ -3,7 +3,7 @@ name: Dzienny odczyt cen
 on:
   schedule:
     # Jedna zwykła próba dziennie (10:37 zimą, 11:37 latem). Sklep od 2026-12-23 odmawia (403);
-    # gdy znów wpuści odczyt, dojdą ceny, których nie ma na www.mennica.com.pl, i powiadomienia o hitach.
+    # gdy znów wpuści odczyt, dojdą ceny, których nie ma na www.mennica.com.pl, i hity cenowe.
     - cron: "37 9 * * *"
   workflow_dispatch:
     inputs:
@@ -14,7 +14,6 @@ on:
 
 permissions:
   contents: write
-  issues: write # powiadomienie o hicie cenowym
 
 concurrency:
   group: fetch-prices
@@ -54,7 +53,7 @@ jobs:
         run: python -m unittest discover -s scraper/tests
 
       - name: Odczyt cen
-        run: python scraper/fetch_prices.py --hits-file hits.json ${{ inputs.force && '--force' || '' }}
+        run: python scraper/fetch_prices.py ${{ inputs.force && '--force' || '' }}
 
       - name: Zapis do repozytorium
         shell: python
@@ -72,8 +71,3 @@ jobs:
           git("commit", "-m", "Ceny z ${{ steps.gate.outputs.today }}")
           git("pull", "--rebase")
           git("push")
-
-      - name: Powiadomienie o hicie cenowym
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python scraper/notify_hits.py hits.json

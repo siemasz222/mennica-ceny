@@ -9,7 +9,7 @@ Codzienny zapis cen sztabek złota i srebra (wszystkich producentów) ze sklepu
 - `docs/data/` to zebrane dane: `prices.csv` (ceny w groszach), `spot.csv` (USD/oz i USD/PLN), `products.json` (opis sztabek).
 - Strona pokazuje dla każdej gramatury najtańszą dostępną sztabkę, bez względu na producenta. Odlewane są zapisywane w danych, ale na stronie pomijane.
 - `docs/` to dashboard publikowany przez GitHub Pages. `?demo=1` pokazuje go na losowych danych testowych.
-- `.github/workflows/daily.yml` raz dziennie (10:37 zimą, 11:37 latem) sprawdza zwykłym, podpisanym zapytaniem, czy sklep wpuszcza odczyt. Gdy odmawia, kończy się bez błędu. Gdy wpuści, dopisuje ceny, których nie ma na www, a o nowych hitach cenowych (`price_check` = `hit`) zakłada zgłoszenie na GitHubie. Hitów aplikacja nie pokazuje.
+- `.github/workflows/daily.yml` raz dziennie (10:37 zimą, 11:37 latem) sprawdza zwykłym, podpisanym zapytaniem, czy sklep wpuszcza odczyt. Gdy odmawia, kończy się bez błędu. Gdy wpuści, dopisuje ceny, których nie ma na www, a hity cenowe zapisuje z `price_check` = `hit`. Aplikacja pokazuje je tylko w pasku „Sprawdź hity cenowe” na górze.
 
 ## Lokalnie
 

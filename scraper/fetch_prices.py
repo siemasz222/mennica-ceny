@@ -44,7 +44,7 @@ PRODUCTS_JSON = DATA_DIR / "products.json"
 
 PRICES_HEADER = ["date", "fetched_at_utc", "product_id", "sku", "price_grosze", "in_stock", "price_check"]
 # price_check: "ok", "mismatch", "page_missing", "manual", "www" (cena standardowa z www.mennica.com.pl)
-# i "hit" (hit cenowy w sklepie, aplikacja go nie pokazuje).
+# i "hit" (hit cenowy w sklepie, aplikacja pokazuje go tylko w pasku na górze).
 HIT = "hit"
 SPOT_HEADER = ["date", "fetched_at_utc", "gold_usd_oz", "silver_usd_oz", "usd_pln", "quote_time"]
 
@@ -305,16 +305,6 @@ def validate(bars: list[Bar], final: dict[int, tuple[int, str]], previous_count:
         raise FetchError(f"Liczba sztabek spadła z {previous_count} do {len(bars)}. Sklep zmienił format?")
 
 
-def new_hits(bars: list[Bar], final: dict[int, tuple[int, str]], rows: list[dict]) -> list[dict]:
-    """Hity, których nie było w poprzednim odczycie sklepu, żeby nie powiadamiać co dzień o tym samym."""
-    previous = {r["product_id"]: r["price_check"] for r in rows if r["price_check"] != "www"}
-    return [
-        {"producer": b.producer, "label": b.label, "price_grosze": final[b.product_id][0], "in_stock": b.in_stock, "url": b.url}
-        for b in bars
-        if final[b.product_id][1] == HIT and previous.get(str(b.product_id)) != HIT
-    ]
-
-
 def save(bars, final, spot, today: str, fetched_at: str, force: bool) -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     prices = read_csv(PRICES_CSV)
@@ -384,7 +374,6 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--force", action="store_true", help="nadpisz dzisiejszy odczyt, jeśli już jest")
     ap.add_argument("--dry-run", action="store_true", help="pobierz i wypisz, bez zapisu")
-    ap.add_argument("--hits-file", type=Path, help="zapisz tu nowe hity cenowe (JSON), jeśli są")
     args = ap.parse_args(argv)
 
     now_utc = datetime.now(timezone.utc).replace(microsecond=0)
@@ -415,14 +404,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.dry_run:
         return 0
-    hits = new_hits(bars, final, read_csv(PRICES_CSV))
     try:
         save(bars, final, spot, today, fetched_at, args.force)
     except FetchError as e:
         print(f"BŁĄD: {e}", file=sys.stderr)
         return 1
-    if hits and args.hits_file:
-        write_json(args.hits_file, hits)
     print(f"Zapisano ceny ({len(bars)} szt.) do {PRICES_CSV.relative_to(ROOT)}")
     return 0
 

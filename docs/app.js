@@ -109,7 +109,7 @@ function cheapestByWeight(bars, priceRows) {
   const series = {};
   for (const r of priceRows) {
     const bar = bars[r.product_id];
-    if (!bar || isCast(bar) || r.price_check === 'hit') continue; // hity cenowe: osobne powiadomienie, nie cena standardowa
+    if (!bar || isCast(bar) || r.price_check === 'hit') continue; // hity cenowe: pasek na górze (currentHits), nie cena standardowa
     const id = `${bar.metal}-${bar.weight_g}`;
     if (!products[id]) {
       const ounce = Math.abs(bar.weight_g - GRAMS_PER_OZ) < 0.01;
@@ -134,6 +134,16 @@ function cheapestByWeight(bars, priceRows) {
     }
   }
   return { products, series };
+}
+
+// Hity z ostatniego odczytu sklepu, od najtańszego za gram. Starszych niż dzień nie pokazujemy, bo mogły się skończyć.
+function currentHits(bars, priceRows, lastDate) {
+  const shopDate = priceRows.reduce((max, r) => (r.price_check !== 'www' && r.date > max ? r.date : max), '');
+  if (!shopDate || shopDate < addDays(lastDate, -1)) return [];
+  return priceRows
+    .filter((r) => r.date === shopDate && r.price_check === 'hit' && r.in_stock === '1' && bars[r.product_id])
+    .map((r) => ({ bar: bars[r.product_id], p: Number(r.price_grosze), date: r.date, at: r.fetched_at_utc }))
+    .sort((a, b) => a.p / a.bar.weight_g - b.p / b.bar.weight_g);
 }
 
 function build(productsObj, priceRows, spotRows) {
@@ -169,6 +179,7 @@ function build(productsObj, priceRows, spotRows) {
   }, '');
   return {
     bars,
+    hits: last ? currentHits(bars, priceRows, last) : [],
     othersSince,
     products,
     series,
@@ -217,6 +228,9 @@ function makeDemo(real) {
       quote_time: d + ' 23:57:30',
     });
   });
+  // Przykładowy hit, żeby pasek było widać w podglądzie.
+  const oz = priceRows.find((r) => r.date === last && real.bars[r.product_id].metal === 'zloto' && Math.abs(real.bars[r.product_id].weight_g - GRAMS_PER_OZ) < 0.01);
+  if (oz) priceRows.push({ ...oz, price_grosze: String(Math.round((oz.price_grosze * 0.95) / 500) * 500), price_check: 'hit', in_stock: '1' });
   return build(real.bars, priceRows, spotRows);
 }
 
@@ -377,6 +391,14 @@ function fmtTime(utc) {
 const NO_HITS_TITLE = 'Cena ze strony www.mennica.com.pl, która nie pokazuje hitów cenowych. W sklepie może być taniej.';
 function noHits(v) {
   return v.www ? `<a class="sku" href="${esc(v.bar.www_url)}" target="_blank" rel="noopener" title="${NO_HITS_TITLE}">bez hitów, z godz. ${fmtTime(v.at)} ↗</a>` : '';
+}
+
+function renderHits() {
+  const el = document.getElementById('hits');
+  el.hidden = !D.hits.length;
+  if (!D.hits.length) return;
+  const items = D.hits.map((h) => `<a href="${esc(h.bar.url)}" target="_blank" rel="noopener">${h.bar.metal === 'zloto' ? 'Złoto' : 'Srebro'} ${esc(h.bar.producer)} ${esc(h.bar.label)} <b>${fmtGrosze(h.p)}</b> ↗</a>`);
+  el.innerHTML = `<span class="hits-title">Sprawdź hity cenowe!</span>${items.join('')}<span class="hits-when">odczyt ze sklepu: ${fmtDate(D.hits[0].date)}, godz. ${fmtTime(D.hits[0].at)}</span>`;
 }
 
 function renderSourceLinks() {
@@ -821,6 +843,7 @@ function renderAll() {
   renderSubtitle();
   renderScopeNote();
   renderSourceLinks();
+  renderHits();
   renderTiles();
   renderChips();
   renderTable();

@@ -18,7 +18,6 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
 import fetch_prices as fp  # noqa: E402
-import notify_hits  # noqa: E402
 
 FIX = HERE / "fixtures"
 
@@ -181,22 +180,12 @@ class HitsTest(SaveTest):
         self.assertFalse(fp.is_price_hit(page))
         self.assertTrue(fp.is_price_hit(page.replace(self.LABEL, self.LABEL + "<span>Hit cenowy</span>")))
 
-    def test_notifies_once_and_keeps_standard_price(self):
-        self.final[132129] = (1554000, "hit")
+    def test_hit_is_saved_next_to_standard_price(self):
         self.final[3972] = (1600000, "hit")
         www = dict.fromkeys(fp.PRICES_HEADER, "") | {"date": "2026-12-23", "product_id": "3972", "price_check": "www"}
         fp.write_csv(fp.PRICES_CSV, fp.PRICES_HEADER, [www])
-        self.assertEqual({h["price_grosze"] for h in fp.new_hits(self.bars, self.final, self.rows())}, {1554000, 1600000})
         fp.save(self.bars, self.final, self.spot, "2026-12-23", "t1", force=False)
         self.assertEqual(sorted(r["price_check"] for r in self.rows() if r["product_id"] == "3972"), ["hit", "www"])
-        self.assertEqual(fp.new_hits(self.bars, self.final, self.rows()), [])
-
-    def test_issue_text(self):
-        hit = {"producer": "Argor Heraeus", "label": "31,1 g", "price_grosze": 1554000, "in_stock": True, "url": "https://x"}
-        issue = notify_hits.build_issue([hit], "siemasz222")
-        self.assertEqual(issue["title"], "Hit cenowy: Argor Heraeus 31,1 g za 15 540,00 zł")
-        self.assertEqual(issue["assignees"], ["siemasz222"])
-        self.assertIn("i 1 więcej", notify_hits.build_issue([hit, hit], "siemasz222")["title"])
 
 
 class RefusalTest(unittest.TestCase):

@@ -574,3 +574,13 @@ tbody tr.featured td:first-child { font-weight: 700; }
 }
 
 .hero-tile .s a { color: inherit; font-weight: 600; }
+
+/* Pasek hitów cenowych: widoczny tylko, gdy ostatni odczyt sklepu znalazł hit. */
+.hits { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 24px 0 0; padding: 14px 18px; border-radius: 16px; background: #a3161b; color: #fff; animation: hits-glow 1.8s ease-in-out infinite; }
+.hits[hidden] { display: none; }
+.hits-title { font-size: 18px; font-weight: 800; }
+.hits a { padding: 7px 12px; border-radius: 999px; background: #fff; color: #7d0f13; font-weight: 600; text-decoration: none; }
+.hits a:hover, .hits a:focus-visible { background: #ffe9a8; }
+.hits-when { font-size: 13px; }
+@keyframes hits-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(215, 38, 45, .55); } 50% { box-shadow: 0 0 0 8px rgba(215, 38, 45, .12), 0 0 26px rgba(215, 38, 45, .6); } }
+@media (prefers-reduced-motion: reduce) { .hits { animation: none; } }
