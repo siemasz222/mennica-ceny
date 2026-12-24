@@ -29,7 +29,6 @@ import fetch_prices as fp
 BASE_URL = "https://www.mennica.com.pl/produkty-inwestycyjne"
 PRODUCT_URL = BASE_URL + "/produkt-inwestycyjny/"
 SPOT_URL = BASE_URL + "/analiza-rynku-zlota"
-USER_AGENT = "mennica-ceny/1.0 (prywatny skrypt do sledzenia cen)"
 SOURCE = "www"
 
 # Pominięte celowo: 2 g, 100 g i 1000 g mają na www inną cenę niż w sklepie,
@@ -63,7 +62,7 @@ def http_get(url: str) -> str:
     last_err: Exception | None = None
     for attempt in range(1, fp.RETRIES + 1):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            req = urllib.request.Request(url, headers=fp.HEADERS)
             with urllib.request.urlopen(req, timeout=fp.TIMEOUT_S) as resp:
                 return resp.read().decode("utf-8")
         except urllib.error.HTTPError as e:

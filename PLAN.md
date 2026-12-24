@@ -111,8 +111,7 @@ Testy działają na odpowiedziach API i HTML zapisanych dzisiaj, więc wykryją,
 
 ## Harmonogram na GitHub Actions
 
-- Crony `7 8` i `7 9` w UTC, czyli 10:07 w Polsce i latem, i zimą; przebieg wypadający przed 10:00 czasu polskiego jest pomijany. Pierwotnie było `0 10`, ale 2026-12-07 GitHub pominął start o pełnej godzinie. GitHub potrafi spóźnić start o kilka do kilkudziesięciu minut. Godzinę zmienia się jedną linijką.
-- Zapasowe crony `37 9`, `23 11` i `13 14`, które robią cokolwiek tylko wtedy, gdy poranny przebieg nie zapisał danych z tego dnia. Nadal powstaje jeden odczyt dziennie.
+- Od 24.12.2026 sklep jest sprawdzany raz dziennie, cron `37 9` (UTC), bo odmawia odczytu. Wcześniej były dwa crony na 10:07 i trzy zapasowe. Ceny z www.mennica.com.pl zbiera osobny `www.yml`.
 - Przycisk „Run workflow” do ręcznego uruchomienia.
 - Trzy próby z przerwą, zanim przebieg uzna się za nieudany.
 - Dane trafiają do repozytorium jako commit od `github-actions[bot]`.

@@ -2,17 +2,9 @@ name: Dzienny odczyt cen
 
 on:
   schedule:
-    # Odczyt o 10:07 czasu polskiego przez cały rok. Cron działa w UTC, więc są
-    # dwa wpisy: 8:07 UTC (10:07 latem) i 9:07 UTC (10:07 zimą). Krok "Pora"
-    # niżej pomija przebieg, który wypada przed 10:00 w Polsce.
-    # Nie o pełnej godzinie: wtedy GitHub ma największy tłok i potrafi
-    # spóźnić start o ponad godzinę albo w ogóle go pominąć (tak było 2026-12-07).
-    - cron: "7 8 * * *"
-    - cron: "7 9 * * *"
-    # Zapasowe przebiegi. Skrypt nic nie robi, jeśli dzisiejszy odczyt już jest.
+    # Jedna zwykła próba dziennie (10:37 zimą, 11:37 latem). Sklep od 2026-12-23 odmawia (403);
+    # gdy znów wpuści odczyt, jego ceny same zastąpią tego dnia ceny z www.mennica.com.pl.
     - cron: "37 9 * * *"
-    - cron: "23 11 * * *"
-    - cron: "13 14 * * *"
   workflow_dispatch:
     inputs:
       force:
@@ -29,12 +21,13 @@ concurrency:
 
 jobs:
   fetch:
-    # Sklep Mennicy od 2026-12-18 wpuszcza tylko ruch z Polski, więc odczyt idzie
-    # z komputerów Andrzeja (Windows, runner z etykietą "pl", instalacja:
-    # scripts/setup-runner-windows.ps1). Gdy żaden nie jest włączony, zadanie czeka
-    # w kolejce do 24 godzin i rusza po włączeniu komputera.
+    # Próba idzie z komputera Andrzeja (Windows, runner z etykietą "pl", instalacja:
+    # scripts/setup-runner-windows.ps1), skąd odczyt ostatnio działał. Gdy żaden nie jest
+    # włączony, zadanie czeka w kolejce do 24 godzin i rusza po włączeniu komputera.
     runs-on: [self-hosted, pl]
     timeout-minutes: 15
+    env:
+      PYTHONIOENCODING: utf-8
     # PowerShell odpada: domyślna polityka wykonywania skryptów w Windows blokuje
     # pliki kroków. Kroki idą przez cmd albo Pythona.
     defaults:
@@ -53,25 +46,16 @@ jobs:
           from fetch_prices import warsaw_now
           now = warsaw_now(datetime.now(timezone.utc))
           print(f"Godzina w Polsce: {now:%H:%M}")
-          run = not ("${{ github.event_name }}" == "schedule" and now.hour < 10)
-          if not run:
-              print("Przed 10:00 w Polsce, pomijam (to przebieg dla czasu letniego).")
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-              f.write(f"run={'true' if run else 'false'}\n")
               f.write(f"today={now:%Y-%m-%d}\n")
 
       - name: Testy parsera
-        if: steps.gate.outputs.run == 'true'
         run: python -m unittest discover -s scraper/tests
 
       - name: Odczyt cen
-        if: steps.gate.outputs.run == 'true'
-        env:
-          PYTHONIOENCODING: utf-8
         run: python scraper/fetch_prices.py ${{ inputs.force && '--force' || '' }}
 
       - name: Zapis do repozytorium
-        if: steps.gate.outputs.run == 'true'
         shell: python
         run: |
           import subprocess, sys

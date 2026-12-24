@@ -30,15 +30,10 @@ if (-not $admin) { Fail 'Otwórz PowerShell jako administrator i spróbuj jeszcz
 
 Write-Host '== Czy sklep Mennicy wpuszcza ten komputer?'
 try {
-  # To samo zapytanie i te same nagłówki co scraper/fetch_prices.py, żeby test
+  # To samo zapytanie i ten sam podpis co scraper/fetch_prices.py, żeby test
   # mówił, czy prawdziwy odczyt zadziała na tym komputerze.
-  $ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
-  $hdr = @{
-    'Accept'          = 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8'
-    'Accept-Language' = 'pl-PL,pl;q=0.9,en;q=0.8'
-    'Referer'         = 'https://inwestycje.mennica.com.pl/'
-  }
-  $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 30 -UserAgent $ua -Headers $hdr `
+  $ua = 'mennica-ceny/1.0 (prywatny skrypt do sledzenia cen)'
+  $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 30 -UserAgent $ua `
     -Uri 'https://inwestycje.mennica.com.pl/wp-json/wc/store/v1/products?category=160&per_page=100&page=1'
   Write-Host "Odpowiedź sklepu: HTTP $($r.StatusCode)"
 } catch {
